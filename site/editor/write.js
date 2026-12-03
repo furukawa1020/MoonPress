@@ -189,6 +189,7 @@ function renderDrafts() {
   try {
     const query = $("draft-search").value.trim().normalize("NFKC").toLocaleLowerCase("ja");
     const records = draftRecords().filter(([, record]) =>
+      (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
     records.sort(([ka, a], [kb, b]) => (Number(b.updated) || 0) - (Number(a.updated) || 0) || ka.localeCompare(kb));
     for (const [key, record] of records) {
@@ -209,7 +210,7 @@ function renderDrafts() {
       row.append(remove);
       list.append(row);
     }
-    if (!records.length) list.textContent = query ? "一致する下書きはありません。" : "下書きはまだありません。";
+    if (!records.length) list.textContent = (query || $("draft-kind").value) ? "一致する下書きはありません。" : "下書きはまだありません。";
   } catch { list.textContent = "このブラウザーでは下書きを読み込めません。"; }
 }
 
@@ -483,6 +484,7 @@ function startEditor() {
   };
   $("open").onclick = openDrafts;
   $("draft-search").oninput = renderDrafts;
+  $("draft-kind").onchange = renderDrafts;
   $("preview-button").onclick = () => setPreview(!previewing);
   $("share-button").onclick = share;
   $("publish-button").onclick = () => {
