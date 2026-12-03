@@ -479,6 +479,17 @@ async function readShared(encoded) {
   }
 }
 
+async function readBackupFile(file) {
+  try {
+    if (!file || file.size > 1100000 || !(/\.json$/i.test(file.name) || file.type === "application/json")) {
+      throw new Error("1.1MB以内のJSONファイルを一つ選んでください。");
+    }
+    $("import-json").value = await file.text();
+    $("import-error").textContent = "ファイルを読み込みました。内容を確認して下書きとして保存してください。";
+    $("import-json").focus();
+  } catch (error) { $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
+}
+
 function startEditor() {
   blocks = makeBlocks(editor, changed, linkURL);
   blocks.reset(document.createDocumentFragment());
@@ -565,7 +576,9 @@ function startEditor() {
       $("share-error").textContent = "選択したURLをコピーしてください。";
     }
   };
+  $("import-file").onchange = () => readBackupFile($("import-file").files[0]);
   $("import-backup").onclick = () => {
+    $("import-file").value = "";
     $("import-json").value = "";
     $("import-error").textContent = "";
     $("import-dialog").showModal();
