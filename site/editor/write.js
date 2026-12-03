@@ -674,6 +674,10 @@ function startEditor() {
       event.preventDefault();
       toggleFocusMode();
     }
+    if (!event.isComposing && !document.querySelector("dialog[open]") && (event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      setPreview(!previewing);
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
       if (save()) status("このブラウザーに保存済み");
