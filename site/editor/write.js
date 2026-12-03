@@ -165,43 +165,57 @@ function restore(key, record) {
   try { localStorage.setItem(lastKey, id); } catch { /* editing still works */ }
 }
 
-function openDrafts() {
-  if (!save()) return;
+function recordText(record) {
+  const template = document.createElement("template");
+  template.innerHTML = record.body;
+  template.content.querySelectorAll("script,style,template").forEach(node => node.remove());
+  return template.content.textContent.replace(/\s+/gu, " ").trim();
+}
+
+function draftRecords() {
+  const records = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(keyPrefix) || key === lastKey) continue;
+    try { records.push([key.slice(keyPrefix.length), checked(JSON.parse(localStorage.getItem(key)))]); }
+    catch { /* keep invalid entries available for manual recovery */ }
+  }
+  return records;
+}
+
+function renderDrafts() {
   const list = $("draft-list");
   list.replaceChildren();
-  const records = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(keyPrefix) || key === lastKey) continue;
-      try {
-        records.push([key.slice(keyPrefix.length), checked(JSON.parse(localStorage.getItem(key)))]);
-      } catch { /* leave invalid entries in storage for manual recovery */ }
+    const query = $("draft-search").value.trim().normalize("NFKC").toLocaleLowerCase("ja");
+    const records = draftRecords().filter(([, record]) =>
+      (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
+    records.sort(([ka, a], [kb, b]) => (Number(b.updated) || 0) - (Number(a.updated) || 0) || ka.localeCompare(kb));
+    for (const [key, record] of records) {
+      const row = document.createElement("div");
+      row.className = "draft-row";
+      const open = document.createElement("button");
+      open.textContent = record.title || "無題の原稿";
+      open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
+      row.append(open);
+      const remove = document.createElement("button");
+      remove.textContent = "削除";
+      remove.onclick = () => {
+        if (!confirm("この下書きを削除しますか？")) return;
+        try { localStorage.removeItem(keyPrefix + key); } catch { status("削除できませんでした。"); return; }
+        if (key === id) restore(crypto.randomUUID(), {title:"",body:"",slug:"",kind:"post"});
+        renderDrafts();
+      };
+      row.append(remove);
+      list.append(row);
     }
-  } catch {
-    list.textContent = "このブラウザーでは下書きを読み込めません。";
-  }
-  records.sort(([, a], [, b]) => b.updated - a.updated);
-  for (const [key, record] of records) {
-    const row = document.createElement("div");
-    row.className = "draft-row";
-    const open = document.createElement("button");
-    open.textContent = record.title || "無題の原稿";
-    open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
-    row.append(open);
-    const remove = document.createElement("button");
-    remove.textContent = "削除";
-    remove.onclick = () => {
-      if (!confirm("この下書きを削除しますか？")) return;
-      try { localStorage.removeItem(keyPrefix + key); } catch { status("削除できませんでした。"); return; }
-      if (key === id) restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
-      row.remove();
-      if (!list.children.length) list.textContent = "下書きはまだありません。";
-    };
-    row.append(remove);
-    list.append(row);
-  }
-  if (!list.textContent) list.textContent = "下書きはまだありません。";
+    if (!records.length) list.textContent = query ? "一致する下書きはありません。" : "下書きはまだありません。";
+  } catch { list.textContent = "このブラウザーでは下書きを読み込めません。"; }
+}
+
+function openDrafts() {
+  if (!save()) return;
+  renderDrafts();
   $("draft-dialog").showModal();
 }
 
@@ -468,6 +482,7 @@ function startEditor() {
     title.focus();
   };
   $("open").onclick = openDrafts;
+  $("draft-search").oninput = renderDrafts;
   $("preview-button").onclick = () => setPreview(!previewing);
   $("share-button").onclick = share;
   $("publish-button").onclick = () => {
