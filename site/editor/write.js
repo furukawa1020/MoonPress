@@ -572,6 +572,7 @@ function startEditor() {
     $("focus-mode").textContent = active ? "通常の編集に戻る" : "集中編集";
   }
   $("focus-mode").onclick = toggleFocusMode;
+  $("shortcut-help").onclick = () => $("shortcut-dialog").showModal();
   $("new").onclick = () => {
     if (!save()) return;
     restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
