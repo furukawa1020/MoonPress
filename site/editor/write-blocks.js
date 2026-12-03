@@ -509,6 +509,18 @@ export function makeBlocks(body, notify, imageURL) {
       for (const row of rows()) for (const node of row.read()) result.append(node.cloneNode(true));
       return result;
     },
+    find(query, direction = 0) {
+      const term = query.normalize("NFKC").toLocaleLowerCase("ja");
+      const matches = term ? rows().filter(row => row.read().map(node => node.textContent).join("").normalize("NFKC").toLocaleLowerCase("ja").includes(term)) : [];
+      if (!matches.length) return {total:0,position:0};
+      let position = matches.indexOf(active);
+      position = position < 0 ? (direction < 0 ? matches.length - 1 : 0) : direction ? (position + direction + matches.length) % matches.length : position;
+      if (direction) {
+        focus(matches[position]);
+        matches[position].scrollIntoView({block:"center"});
+      }
+      return {total:matches.length,position:position+1};
+    },
     measure() {
       let characters = 0;
       for (const row of body.children) for (const node of row.read()) {

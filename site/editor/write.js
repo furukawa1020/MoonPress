@@ -571,6 +571,16 @@ function startEditor() {
     $("focus-mode").setAttribute("aria-pressed", String(active));
     $("focus-mode").textContent = active ? "通常の編集に戻る" : "集中編集";
   }
+  function findArticle(direction) {
+    const result = blocks.find($("article-search").value.trim(), direction);
+    $("find-status").textContent = result.total ? result.position + " / " + result.total + "ブロック" : "一致するブロックはありません。";
+  }
+  $("article-search").oninput = () => findArticle(0);
+  $("find-next").onclick = () => findArticle(1);
+  $("find-previous").onclick = () => findArticle(-1);
+  $("article-search").onkeydown = event => {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); findArticle(event.shiftKey ? -1 : 1); }
+  };
   $("focus-mode").onclick = toggleFocusMode;
   $("shortcut-help").onclick = () => $("shortcut-dialog").showModal();
   $("new").onclick = () => {
