@@ -514,6 +514,9 @@ function startEditor() {
       if (save()) status("このブラウザーに保存済み");
     }
   });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") save();
+  });
   window.addEventListener("pagehide", save);
 }
 
