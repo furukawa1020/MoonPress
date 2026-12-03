@@ -222,6 +222,21 @@ function renderDrafts() {
         } catch { $("draft-message").textContent = "複製を保存できませんでした。原稿は保持されています。"; }
       };
       row.append(duplicate);
+      const rename = document.createElement("button");
+      rename.textContent = "名前を変更";
+      rename.onclick = () => {
+        const name = prompt("下書きのタイトル（120文字以内）", record.title);
+        if (name === null) return;
+        if (name.trim().length > 120) { $("draft-message").textContent = "タイトルは120文字以内で入力してください。"; return; }
+        try {
+          if (localStorage.getItem(keyPrefix + key) !== JSON.stringify(record)) throw new Error();
+          const next = {...record,title:name.trim(),updated:Date.now()};
+          localStorage.setItem(keyPrefix + key, JSON.stringify(next));
+          if (key === id) restore(key, next);
+          renderDrafts();
+        } catch { $("draft-message").textContent = "変更できません。別タブの更新や空き容量を確認してください。"; }
+      };
+      row.append(rename);
       const remove = document.createElement("button");
       remove.textContent = "削除";
       remove.onclick = () => {
