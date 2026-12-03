@@ -114,10 +114,9 @@ function save() {
 }
 
 function updateCount() {
-  const fragment = blocks.read();
-  const text = fragment.textContent.replace(/\s/g, "");
-  $("document-count").textContent = Array.from(text).length.toLocaleString("ja") + "文字 · " +
-    editor.children.length + "ブロック";
+  const count = blocks.measure();
+  $("document-count").textContent = count.characters.toLocaleString("ja") + "文字 · " +
+    count.blocks + "ブロック";
 }
 
 function changed() {

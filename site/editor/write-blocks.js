@@ -498,6 +498,13 @@ export function makeBlocks(body, notify, imageURL) {
       for (const row of rows()) for (const node of row.read()) result.append(node.cloneNode(true));
       return result;
     },
+    measure() {
+      let characters = 0;
+      for (const row of body.children) for (const node of row.read()) {
+        for (const character of node.textContent) if (!/\s/u.test(character)) characters++;
+      }
+      return {characters, blocks:body.children.length};
+    },
     current() {
       if (focused?.isConnected) return focused;
       return (active ?? rows()[0])?.querySelector("[contenteditable]");
