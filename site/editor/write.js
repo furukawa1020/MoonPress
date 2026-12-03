@@ -17,6 +17,8 @@ let blocks;
 let timer;
 let dirty = false;
 let previewing = false;
+let countTimer;
+let composing = false;
 
 function linkURL(value) {
   if (!value || /[\s()<>\\]/u.test(value)) return "";
@@ -114,13 +116,15 @@ function save() {
 }
 
 function updateCount() {
+  clearTimeout(countTimer);
   const count = blocks.measure();
   $("document-count").textContent = count.characters.toLocaleString("ja") + "文字 · " +
     count.blocks + "ブロック";
 }
 
 function changed() {
-  updateCount();
+  clearTimeout(countTimer);
+  if (!composing) countTimer = setTimeout(updateCount, 60);
   dirty = true;
   status("保存中…");
   clearTimeout(timer);
@@ -389,6 +393,8 @@ function startEditor() {
   } catch {
     status("前回の下書きを開けませんでした。");
   }
+  editor.addEventListener("compositionstart", () => { composing = true; clearTimeout(countTimer); });
+  editor.addEventListener("compositionend", () => { composing = false; updateCount(); });
   document.addEventListener("selectionchange", retainSelection);
   for (const node of [title, editor, slug, kind]) node.addEventListener("input", changed);
   editor.addEventListener("paste", (event) => {
