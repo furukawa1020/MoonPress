@@ -566,6 +566,12 @@ function startEditor() {
       format("insertHTML", link.outerHTML);
     } else format("createLink", url);
   };
+  function toggleFocusMode() {
+    const active = document.body.classList.toggle("focus-mode");
+    $("focus-mode").setAttribute("aria-pressed", String(active));
+    $("focus-mode").textContent = active ? "通常の編集に戻る" : "集中編集";
+  }
+  $("focus-mode").onclick = toggleFocusMode;
   $("new").onclick = () => {
     if (!save()) return;
     restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
@@ -664,6 +670,10 @@ function startEditor() {
     button.onclick = () => $(button.dataset.close).close();
   }
   window.addEventListener("keydown", event => {
+    if (!event.isComposing && !document.querySelector("dialog[open]") && (event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      toggleFocusMode();
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
       if (save()) status("このブラウザーに保存済み");
