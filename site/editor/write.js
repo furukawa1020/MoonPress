@@ -19,6 +19,7 @@ let dirty = false;
 let previewing = false;
 let countTimer;
 let composing = false;
+let savedRecord = "";
 
 function linkURL(value) {
   if (!value || /[\s()<>\\]/u.test(value)) return "";
@@ -104,8 +105,15 @@ function save() {
   if (!dirty) return true;
   try {
     const record = checked(snapshot());
+    const serialized = JSON.stringify(record);
+    if (serialized === savedRecord) {
+      dirty = false;
+      status("このブラウザーに保存済み");
+      return true;
+    }
     localStorage.setItem(keyPrefix + id, JSON.stringify({...record, updated: Date.now()}));
     localStorage.setItem(lastKey, id);
+    savedRecord = serialized;
     dirty = false;
     status("このブラウザーに保存済み");
     return true;
@@ -138,6 +146,7 @@ function restore(key, record) {
   title.value = record.title;
   slug.value = record.slug;
   kind.value = record.kind;
+  savedRecord = record.updated ? JSON.stringify({title:record.title,body:record.body,kind:record.kind,slug:record.slug}) : "";
   blocks.reset(parse(record.body));
   setPreview(false);
   updateCount();
