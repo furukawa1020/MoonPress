@@ -191,7 +191,12 @@ function renderDrafts() {
     const records = draftRecords().filter(([, record]) =>
       (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
-    records.sort(([ka, a], [kb, b]) => (Number(b.updated) || 0) - (Number(a.updated) || 0) || ka.localeCompare(kb));
+    const order = $("draft-sort").value;
+    records.sort(([ka, a], [kb, b]) => {
+      const time = (Number(b.updated) || 0) - (Number(a.updated) || 0);
+      const compared = order === "title" ? a.title.localeCompare(b.title, "ja") : order === "oldest" ? -time : time;
+      return compared || ka.localeCompare(kb);
+    });
     for (const [key, record] of records) {
       const row = document.createElement("div");
       row.className = "draft-row";
@@ -485,6 +490,7 @@ function startEditor() {
   $("open").onclick = openDrafts;
   $("draft-search").oninput = renderDrafts;
   $("draft-kind").onchange = renderDrafts;
+  $("draft-sort").onchange = renderDrafts;
   $("preview-button").onclick = () => setPreview(!previewing);
   $("share-button").onclick = share;
   $("publish-button").onclick = () => {
