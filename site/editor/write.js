@@ -427,7 +427,7 @@ function download(extension) {
     label.textContent = titleText;
     data = '<!doctype html><html lang="ja"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' + label.outerHTML +
-      '<style>body{width:min(46rem,calc(100% - 2rem));margin:3rem auto;font:1.05rem/1.7 system-ui,sans-serif;overflow-wrap:anywhere}blockquote{border-inline-start:.2rem solid #666;padding-inline-start:1rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:.35rem;text-align:start}li:has(>input[type=checkbox]){list-style:none}</style>' +
+      '<style>body{width:min(46rem,calc(100% - 2rem));margin:3rem auto;font:1.05rem/1.7 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}blockquote{border-inline-start:.2rem solid #666;padding-inline-start:1rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:.35rem;text-align:start}li:has(>input[type=checkbox]){list-style:none}</style>' +
       '</head><body><main>' + heading.outerHTML + record.body + '</main></body></html>';
     type = "text/html;charset=utf-8";
   }
