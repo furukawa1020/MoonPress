@@ -209,6 +209,19 @@ function renderDrafts() {
       open.append(metadata);
       open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
       row.append(open);
+      const duplicate = document.createElement("button");
+      duplicate.textContent = "複製";
+      duplicate.onclick = () => {
+        try {
+          const copy = {...record, title:((record.title || "無題の原稿") + " のコピー").slice(0,120), updated:Date.now()};
+          const key = crypto.randomUUID();
+          localStorage.setItem(keyPrefix + key, JSON.stringify(copy));
+          restore(key, copy);
+          $("draft-dialog").close();
+          title.focus();
+        } catch { $("draft-message").textContent = "複製を保存できませんでした。原稿は保持されています。"; }
+      };
+      row.append(duplicate);
       const remove = document.createElement("button");
       remove.textContent = "削除";
       remove.onclick = () => {
@@ -226,6 +239,7 @@ function renderDrafts() {
 
 function openDrafts() {
   if (!save()) return;
+  $("draft-message").textContent = "";
   renderDrafts();
   $("draft-dialog").showModal();
 }
