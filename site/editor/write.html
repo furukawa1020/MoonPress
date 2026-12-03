@@ -33,6 +33,11 @@
     <label class="visually-hidden" for="title">タイトル</label>
     <input id="title" placeholder="タイトルを入力" maxlength="120" autocomplete="off">
     <div class="writer-inserter"><button type="button" id="block-add">＋ ブロックを追加</button><button type="button" id="block-undo" disabled>ブロック操作を元に戻す</button><button type="button" id="block-redo" disabled>ブロック操作をやり直す</button></div>
+    <details class="writer-find"><summary>原稿内を検索</summary>
+      <label>検索する文字 <input type="search" id="article-search" autocomplete="off"></label>
+      <button id="find-previous" type="button">前の一致ブロック</button><button id="find-next" type="button">次の一致ブロック</button>
+      <span id="find-status" role="status"></span>
+    </details>
     <details class="writer-outline"><summary>ブロック一覧</summary><ol id="block-outline"></ol></details>
     <div id="body" aria-label="記事のブロック"></div>
     <p id="document-count" class="document-count"></p>

@@ -64,7 +64,7 @@
 .draft-row small{display:block;font-size:.75em;opacity:.8;line-height:1.5}
 
 .writer-top>div{flex-wrap:wrap}
-.writer.focus-mode :is(.writer-toolbar,.writer-block-actions,.writer-inserter,.writer-outline,.writer-options){display:none}
+.writer.focus-mode :is(.writer-toolbar,.writer-block-actions,.writer-inserter,.writer-outline,.writer-options,.writer-find){display:none}
 .writer.focus-mode .writer-block{border-color:transparent;padding-inline:0}
 
 .writer .draft-row{flex-wrap:wrap}.writer .draft-row button:first-child{min-width:0}
