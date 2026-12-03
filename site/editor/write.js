@@ -576,6 +576,15 @@ function startEditor() {
       $("share-error").textContent = "選択したURLをコピーしてください。";
     }
   };
+  $("import-dialog").addEventListener("dragover", event => event.preventDefault());
+  $("import-dialog").addEventListener("drop", event => {
+    event.preventDefault();
+    if (event.dataTransfer.files.length !== 1) {
+      $("import-error").textContent = "JSONファイルを一つずつドロップしてください。";
+      return;
+    }
+    readBackupFile(event.dataTransfer.files[0]);
+  });
   $("import-file").onchange = () => readBackupFile($("import-file").files[0]);
   $("import-backup").onclick = () => {
     $("import-file").value = "";
