@@ -69,6 +69,7 @@ export function makeBlocks(body, notify, imageURL) {
   const undo = by("block-undo");
   const redo = by("block-redo");
   const imageDialog = by("image-dialog");
+  const outlineItems = new WeakMap();
   const history = [];
   const forward = [];
   let active;
@@ -97,15 +98,25 @@ export function makeBlocks(body, notify, imageURL) {
     undo.disabled = history.length === 0;
     redo.disabled = forward.length === 0;
     if (!outline.parentElement.open) return;
-    outline.replaceChildren(...rows().map((row, index) => {
+    const all = rows();
+    const live = new Set(all);
+    for (const item of Array.from(outline.children)) if (!live.has(item.block)) item.remove();
+    all.forEach((row, index) => {
       const node = row.read()[0];
       const kind = taskList(node) ? "tasks" : node?.nodeName === "FIGURE" ? "img" : (node?.nodeName.toLowerCase() ?? "");
       const preview = (node?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 42);
       const label = (index + 1) + ". " + (kinds.get(kind) ?? "本文");
-      const item = document.createElement("li");
-      item.append(button(preview ? label + " · " + preview : label, () => focus(row)));
-      return item;
-    }));
+      let item = outlineItems.get(row);
+      if (!item) {
+        item = document.createElement("li");
+        item.block = row;
+        item.append(button("", () => focus(row)));
+        outlineItems.set(row, item);
+      }
+      const text = preview ? label + " · " + preview : label;
+      if (item.firstChild.textContent !== text) item.firstChild.textContent = text;
+      if (outline.children[index] !== item) outline.insertBefore(item, outline.children[index] ?? null);
+    });
   }
 
   function changed() {
