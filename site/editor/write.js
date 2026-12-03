@@ -664,6 +664,12 @@ function startEditor() {
       $("import-error").textContent = error.message || "原稿JSONを確認してください。";
     }
   };
+  $("copy-markdown").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(markdown(parse(snapshot().body)));
+      status("Markdown本文をコピーしました。");
+    } catch { status("コピーできませんでした。Markdownを書き出して保管してください。"); }
+  };
   $("backup").onclick = () => download("json");
   $("download").onclick = () => download("md");
   $("export").onclick = () => download("html");
