@@ -262,7 +262,19 @@ export function makeBlocks(body, notify, imageURL) {
             box.toggleAttribute("checked", box.checked);
             changed();
           });
-          if (box.nextElementSibling) editable(box.nextElementSibling, "タスクの本文");
+          if (box.nextElementSibling) {
+            editable(box.nextElementSibling, "タスクの本文");
+            box.nextElementSibling.addEventListener("keydown", event => {
+              if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+              event.preventDefault();
+              remember(row);
+              const next = taskItem();
+              item.after(next);
+              setupItem(next);
+              next.lastElementChild.focus();
+              changed();
+            });
+          }
         };
         Array.from(node.children).forEach(setupItem);
         function setAll(checked) {
