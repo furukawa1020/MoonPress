@@ -176,6 +176,25 @@ export function makeBlocks(body, notify, imageURL) {
         const setupCells = tableRow => Array.from(tableRow.cells).forEach((cell, index) =>
           editable(cell, (cell.nodeName === "TH" ? "表の見出し " : "セル ") + (index + 1)));
         Array.from(node.rows).forEach(setupCells);
+        node.addEventListener("keydown", event => {
+          if (event.key !== "Tab" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+          const cell = event.target.closest("th,td");
+          if (!cell || !node.contains(cell)) return;
+          const cells = Array.from(node.rows).flatMap(row => Array.from(row.cells));
+          const index = cells.indexOf(cell);
+          const next = index + (event.shiftKey ? -1 : 1);
+          if (next < 0) return;
+          event.preventDefault();
+          if (next < cells.length) cells[next].focus();
+          else {
+            remember(row);
+            const added = (node.tBodies[0] ?? node.createTBody()).insertRow();
+            tableCells(added, "td", node.rows[0].cells.length);
+            setupCells(added);
+            added.cells[0].focus();
+            changed();
+          }
+        });
         function selectedCell() {
           const cell = focused?.closest("th,td");
           return cell && node.contains(cell) ? cell : node.rows[0]?.cells[0];
