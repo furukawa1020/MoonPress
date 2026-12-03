@@ -202,6 +202,11 @@ function renderDrafts() {
       row.className = "draft-row";
       const open = document.createElement("button");
       open.textContent = record.title || "無題の原稿";
+      const metadata = document.createElement("small");
+      const updated = new Date(Number(record.updated));
+      const date = Number.isFinite(updated.getTime()) ? updated.toLocaleString("ja-JP") : "更新日時不明";
+      metadata.textContent = (record.kind === "page" ? "固定ページ" : "投稿") + " · " + date + " · " + recordText(record).slice(0, 70);
+      open.append(metadata);
       open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
       row.append(open);
       const remove = document.createElement("button");
