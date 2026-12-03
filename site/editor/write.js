@@ -20,6 +20,8 @@ let previewing = false;
 let countTimer;
 let composing = false;
 let savedRecord = "";
+let storedValue = null;
+let conflict = false;
 
 function linkURL(value) {
   if (!value || /[\s()<>\\]/u.test(value)) return "";
@@ -104,6 +106,11 @@ function save() {
   clearTimeout(timer);
   if (!dirty) return true;
   try {
+    if (conflict || localStorage.getItem(keyPrefix + id) !== storedValue) {
+      conflict = true;
+      status("別タブで原稿が更新されました。JSONを書き出して保管するか、再読み込みしてください。");
+      return false;
+    }
     const record = checked(snapshot());
     const serialized = JSON.stringify(record);
     if (serialized === savedRecord) {
@@ -111,7 +118,9 @@ function save() {
       status("このブラウザーに保存済み");
       return true;
     }
-    localStorage.setItem(keyPrefix + id, JSON.stringify({...record, updated: Date.now()}));
+    const value = JSON.stringify({...record, updated: Date.now()});
+    localStorage.setItem(keyPrefix + id, value);
+    storedValue = value;
     localStorage.setItem(lastKey, id);
     savedRecord = serialized;
     dirty = false;
@@ -141,6 +150,8 @@ function changed() {
 
 function restore(key, record) {
   id = key;
+  conflict = false;
+  try { storedValue = localStorage.getItem(keyPrefix + id); } catch { storedValue = null; }
   selection = undefined;
   dirty = false;
   title.value = record.title;
@@ -521,6 +532,12 @@ function startEditor() {
     if (!dirty) return;
     event.preventDefault();
     event.returnValue = "";
+  });
+  window.addEventListener("storage", event => {
+    if ((event.key === keyPrefix + id || event.key === null) && event.newValue !== storedValue) {
+      conflict = true;
+      status("別タブで原稿が更新されました。JSONを書き出して保管するか、再読み込みしてください。");
+    }
   });
   window.addEventListener("pagehide", save);
 }
