@@ -137,7 +137,7 @@ function updateCount() {
   clearTimeout(countTimer);
   const count = blocks.measure();
   $("document-count").textContent = count.characters.toLocaleString("ja") + "文字 · " +
-    count.blocks + "ブロック";
+    count.blocks + "ブロック · 読了の目安 " + Math.ceil(count.characters / 400) + "分";
 }
 
 function changed() {
