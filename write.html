@@ -10,7 +10,7 @@
 <header class="writer-top">
   <a href="manage.html">← サイト管理</a>
   <span id="draft-status" role="status">新しい原稿</span>
-  <div><button id="new" type="button">新規</button><button id="open" type="button">下書き</button><button id="preview-button" type="button" aria-pressed="false">プレビュー</button><button id="share-button" type="button">共有リンク</button><button id="publish-button" class="accent" type="button">公開用HTML</button></div>
+  <div><button id="shortcut-help" type="button">操作キー</button><button id="focus-mode" type="button" aria-pressed="false">集中編集</button><button id="new" type="button">新規</button><button id="open" type="button">下書き</button><button id="preview-button" type="button" aria-pressed="false">プレビュー</button><button id="share-button" type="button">共有リンク</button><button id="publish-button" class="accent" type="button">公開用HTML</button></div>
 </header>
 <noscript><p>編集画面を使うにはブラウザーでスクリプトを有効にしてください。</p></noscript>
 <main id="workspace" hidden>
@@ -33,7 +33,12 @@
     <label class="visually-hidden" for="title">タイトル</label>
     <input id="title" placeholder="タイトルを入力" maxlength="120" autocomplete="off">
     <div class="writer-inserter"><button type="button" id="block-add">＋ ブロックを追加</button><button type="button" id="block-undo" disabled>ブロック操作を元に戻す</button><button type="button" id="block-redo" disabled>ブロック操作をやり直す</button></div>
-    <details class="writer-outline"><summary>ブロック一覧</summary><ol id="block-outline"></ol></details>
+    <details class="writer-find"><summary>原稿内を検索</summary>
+      <label>検索する文字 <input type="search" id="article-search" autocomplete="off"></label>
+      <button id="find-previous" type="button">前の一致ブロック</button><button id="find-next" type="button">次の一致ブロック</button>
+      <span id="find-status" role="status"></span>
+    </details>
+    <details class="writer-outline"><summary>ブロック一覧</summary><label><input type="checkbox" id="outline-headings"> 見出しだけ表示</label><ol id="block-outline"></ol></details>
     <div id="body" aria-label="記事のブロック"></div>
     <p id="document-count" class="document-count"></p>
   </section>
@@ -43,10 +48,18 @@
     <label>URL名 <input id="slug" maxlength="64" autocomplete="off" placeholder="省略時はタイトルから作成"></label>
     <button id="import-backup" type="button">原稿JSONを読み込む</button>
     <button id="backup" type="button">原稿JSONを書き出す</button>
+    <button id="copy-markdown" type="button">Markdown本文をコピー</button>
     <button id="download" type="button">Markdownを書き出す</button>
     <button id="export" type="button">HTMLを書き出す</button>
   </details>
 </main>
+<dialog id="shortcut-dialog" aria-labelledby="shortcut-title"><h2 id="shortcut-title">編集の操作キー</h2>
+<p>MacではCtrlの代わりにCommandを使います。</p>
+<dl><dt>Ctrl + S</dt><dd>下書きを保存</dd><dt>Ctrl + Shift + P</dt><dd>プレビュー切替</dd>
+<dt>Ctrl + Shift + F</dt><dd>集中編集切替</dd><dt>Ctrl + Shift + D</dt><dd>ブロック複製</dd>
+<dt>Ctrl + Shift + Backspace</dt><dd>ブロック削除</dd><dt>Alt + Shift + ↑ / ↓</dt><dd>ブロックを上下へ移動</dd>
+<dt>/</dt><dd>空の段落でブロックを追加</dd></dl>
+<div class="dialog-buttons"><button type="button" data-close="shortcut-dialog">閉じる</button></div></dialog>
 <dialog id="block-picker" aria-labelledby="block-picker-title"><form method="dialog">
   <h2 id="block-picker-title">ブロックを追加</h2>
   <label>ブロックを検索 <input type="search" id="block-search" autocomplete="off" autofocus></label>
@@ -55,6 +68,8 @@
 </form></dialog>
 <dialog id="import-dialog" aria-labelledby="import-label"><form id="import-form">
   <h2 id="import-label">原稿JSONを読み込む</h2>
+  <p>このダイアログへJSONファイルを一つドロップできます。</p>
+  <label>JSONファイルを選ぶ <input type="file" id="import-file" accept=".json,application/json"></label>
   <label>原稿JSON <textarea id="import-json" rows="10" required maxlength="1100000"></textarea></label>
   <p id="import-error" role="alert"></p><div class="dialog-buttons"><button type="button" data-close="import-dialog">閉じる</button><button>新しい下書きとして読み込む</button></div>
 </form></dialog>
@@ -67,7 +82,14 @@
   <h2>リンクを挿入</h2><label>公開URL <input id="link-url" type="url" placeholder="https://…" required></label>
   <p id="link-error" role="alert"></p><div class="dialog-buttons"><button type="button" data-close="link-dialog">閉じる</button><button class="accent">挿入</button></div>
 </form></dialog>
-<dialog id="draft-dialog"><h2>このブラウザーの下書き</h2><div id="draft-list"></div>
+<dialog id="draft-dialog"><h2>このブラウザーの下書き</h2>
+<label>下書きを検索 <input type="search" id="draft-search" autocomplete="off"></label>
+<label>下書きの種類 <select id="draft-kind"><option value="">すべて</option><option value="post">投稿</option><option value="page">固定ページ</option></select></label>
+<label>並び順 <select id="draft-sort"><option value="newest">更新が新しい順</option><option value="oldest">更新が古い順</option><option value="title">タイトル順</option></select></label>
+<p id="draft-message" role="status"></p>
+<label>表示先 <select id="draft-view"><option value="drafts">下書き</option><option value="trash">ゴミ箱</option></select></label>
+<button id="backup-all" type="button">全下書きJSONを書き出す</button>
+<div id="draft-list"></div>
 <div class="dialog-buttons"><button type="button" data-close="draft-dialog">閉じる</button></div></dialog>
 <dialog id="share-dialog"><h2>記事をリンクで共有</h2>
 <p>リンクを知っている人は記事を読めます。本文はリンク自体に入り、サイトの投稿一覧には追加されません。</p>

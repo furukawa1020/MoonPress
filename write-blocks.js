@@ -69,13 +69,14 @@ export function makeBlocks(body, notify, imageURL) {
   const undo = by("block-undo");
   const redo = by("block-redo");
   const imageDialog = by("image-dialog");
+  const outlineItems = new WeakMap();
   const history = [];
   const forward = [];
   let active;
   let focused;
   let insertion;
   let engine;
-  const engineLoad = WebAssembly.instantiateStreaming(fetch(new URL("block-engine.wasm", import.meta.url)))
+  WebAssembly.instantiateStreaming(fetch(new URL("block-engine.wasm", import.meta.url)))
     .then(({instance}) => { engine = instance.exports; }).catch(() => {});
 
   function rows() { return Array.from(body.children); }
@@ -97,15 +98,26 @@ export function makeBlocks(body, notify, imageURL) {
     undo.disabled = history.length === 0;
     redo.disabled = forward.length === 0;
     if (!outline.parentElement.open) return;
-    outline.replaceChildren(...rows().map((row, index) => {
+    const all = rows();
+    const live = new Set(all);
+    for (const item of Array.from(outline.children)) if (!live.has(item.block)) item.remove();
+    all.forEach((row, index) => {
       const node = row.read()[0];
       const kind = taskList(node) ? "tasks" : node?.nodeName === "FIGURE" ? "img" : (node?.nodeName.toLowerCase() ?? "");
       const preview = (node?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 42);
       const label = (index + 1) + ". " + (kinds.get(kind) ?? "本文");
-      const item = document.createElement("li");
-      item.append(button(preview ? label + " · " + preview : label, () => focus(row)));
-      return item;
-    }));
+      let item = outlineItems.get(row);
+      if (!item) {
+        item = document.createElement("li");
+        item.block = row;
+        item.append(button("", () => focus(row)));
+        outlineItems.set(row, item);
+      }
+      item.hidden = by("outline-headings").checked && !["h2","h3"].includes(kind);
+      const text = preview ? label + " · " + preview : label;
+      if (item.firstChild.textContent !== text) item.firstChild.textContent = text;
+      if (outline.children[index] !== item) outline.insertBefore(item, outline.children[index] ?? null);
+    });
   }
 
   function changed() {
@@ -154,6 +166,20 @@ export function makeBlocks(body, notify, imageURL) {
       code.value = node.textContent;
       code.setAttribute("aria-label", "コード");
       code.addEventListener("input", () => { node.textContent = code.value; });
+      code.addEventListener("keydown", event => {
+        if (event.key !== "Tab" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        event.preventDefault();
+        const start = code.selectionStart;
+        const end = code.selectionEnd;
+        const line = code.value.lastIndexOf("\n", start - 1) + 1;
+        if (event.shiftKey) {
+          const indent = code.value.slice(line).match(/^ {1,2}/)?.[0].length ?? 0;
+          if (!indent) return;
+          code.setRangeText("", line, line + indent, "start");
+          code.setSelectionRange(Math.max(line,start-indent), Math.max(line,end-indent));
+        } else code.setRangeText("  ",start,end,"end");
+        code.dispatchEvent(new Event("input", {bubbles:true}));
+      });
       content.append(code);
     } else {
       content.append(...nodes);
@@ -164,6 +190,25 @@ export function makeBlocks(body, notify, imageURL) {
         const setupCells = tableRow => Array.from(tableRow.cells).forEach((cell, index) =>
           editable(cell, (cell.nodeName === "TH" ? "表の見出し " : "セル ") + (index + 1)));
         Array.from(node.rows).forEach(setupCells);
+        node.addEventListener("keydown", event => {
+          if (event.key !== "Tab" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+          const cell = event.target.closest("th,td");
+          if (!cell || !node.contains(cell)) return;
+          const cells = Array.from(node.rows).flatMap(row => Array.from(row.cells));
+          const index = cells.indexOf(cell);
+          const next = index + (event.shiftKey ? -1 : 1);
+          if (next < 0) return;
+          event.preventDefault();
+          if (next < cells.length) cells[next].focus();
+          else {
+            remember(row);
+            const added = (node.tBodies[0] ?? node.createTBody()).insertRow();
+            tableCells(added, "td", node.rows[0].cells.length);
+            setupCells(added);
+            added.cells[0].focus();
+            changed();
+          }
+        });
         function selectedCell() {
           const cell = focused?.closest("th,td");
           return cell && node.contains(cell) ? cell : node.rows[0]?.cells[0];
@@ -231,7 +276,19 @@ export function makeBlocks(body, notify, imageURL) {
             box.toggleAttribute("checked", box.checked);
             changed();
           });
-          if (box.nextElementSibling) editable(box.nextElementSibling, "タスクの本文");
+          if (box.nextElementSibling) {
+            editable(box.nextElementSibling, "タスクの本文");
+            box.nextElementSibling.addEventListener("keydown", event => {
+              if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+              event.preventDefault();
+              remember(row);
+              const next = taskItem();
+              item.after(next);
+              setupItem(next);
+              next.lastElementChild.focus();
+              changed();
+            });
+          }
         };
         Array.from(node.children).forEach(setupItem);
         function setAll(checked) {
@@ -434,7 +491,6 @@ export function makeBlocks(body, notify, imageURL) {
   async function choose(tag) {
     const target = insertion;
     picker.close();
-    await engineLoad;
     if (tag !== "img") {
       insert(fresh(tag), target);
       return;
@@ -481,6 +537,7 @@ export function makeBlocks(body, notify, imageURL) {
   undo.onclick = () => restore(history, forward);
   redo.onclick = () => restore(forward, history);
   outline.parentElement.addEventListener("toggle", refresh);
+  by("outline-headings").addEventListener("change", refresh);
   body.addEventListener("input", refresh);
   imageDialog.querySelector("[name=src]").oninput = event => event.target.setCustomValidity("");
   imageDialog.querySelector("[type=button]").onclick = () => imageDialog.close();
@@ -498,6 +555,25 @@ export function makeBlocks(body, notify, imageURL) {
       const result = document.createDocumentFragment();
       for (const row of rows()) for (const node of row.read()) result.append(node.cloneNode(true));
       return result;
+    },
+    find(query, direction = 0) {
+      const term = query.normalize("NFKC").toLocaleLowerCase("ja");
+      const matches = term ? rows().filter(row => row.read().map(node => node.textContent).join("").normalize("NFKC").toLocaleLowerCase("ja").includes(term)) : [];
+      if (!matches.length) return {total:0,position:0};
+      let position = matches.indexOf(active);
+      position = position < 0 ? (direction < 0 ? matches.length - 1 : 0) : direction ? (position + direction + matches.length) % matches.length : position;
+      if (direction) {
+        focus(matches[position]);
+        matches[position].scrollIntoView({block:"center"});
+      }
+      return {total:matches.length,position:position+1};
+    },
+    measure() {
+      let characters = 0;
+      for (const row of body.children) for (const node of row.read()) {
+        for (const character of node.textContent) if (!/\s/u.test(character)) characters++;
+      }
+      return {characters, blocks:body.children.length};
     },
     current() {
       if (focused?.isConnected) return focused;

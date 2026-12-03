@@ -7,6 +7,7 @@ const kind = $("kind");
 const slug = $("slug");
 const keyPrefix = "moonpress-writer:v1:";
 const lastKey = keyPrefix + "current";
+const trashPrefix = "moonpress-writer:trash:v1:";
 const maxBody = 160_000;
 const maxShare = 18_000;
 const allowed = new Set(["P", "DIV", "H2", "H3", "BLOCKQUOTE", "B", "STRONG",
@@ -17,6 +18,11 @@ let blocks;
 let timer;
 let dirty = false;
 let previewing = false;
+let countTimer;
+let composing = false;
+let savedRecord = "";
+let storedValue = null;
+let conflict = false;
 
 function linkURL(value) {
   if (!value || /[\s()<>\\]/u.test(value)) return "";
@@ -101,9 +107,23 @@ function save() {
   clearTimeout(timer);
   if (!dirty) return true;
   try {
+    if (conflict || localStorage.getItem(keyPrefix + id) !== storedValue) {
+      conflict = true;
+      status("別タブで原稿が更新されました。JSONを書き出して保管するか、再読み込みしてください。");
+      return false;
+    }
     const record = checked(snapshot());
-    localStorage.setItem(keyPrefix + id, JSON.stringify({...record, updated: Date.now()}));
+    const serialized = JSON.stringify(record);
+    if (serialized === savedRecord) {
+      dirty = false;
+      status("このブラウザーに保存済み");
+      return true;
+    }
+    const value = JSON.stringify({...record, updated: Date.now()});
+    localStorage.setItem(keyPrefix + id, value);
+    storedValue = value;
     localStorage.setItem(lastKey, id);
+    savedRecord = serialized;
     dirty = false;
     status("このブラウザーに保存済み");
     return true;
@@ -114,14 +134,15 @@ function save() {
 }
 
 function updateCount() {
-  const fragment = blocks.read();
-  const text = fragment.textContent.replace(/\s/g, "");
-  $("document-count").textContent = Array.from(text).length.toLocaleString("ja") + "文字 · " +
-    editor.children.length + "ブロック";
+  clearTimeout(countTimer);
+  const count = blocks.measure();
+  $("document-count").textContent = count.characters.toLocaleString("ja") + "文字 · " +
+    count.blocks + "ブロック · 読了の目安 " + Math.ceil(count.characters / 400) + "分";
 }
 
 function changed() {
-  updateCount();
+  clearTimeout(countTimer);
+  if (!composing) countTimer = setTimeout(updateCount, 60);
   dirty = true;
   status("保存中…");
   clearTimeout(timer);
@@ -130,11 +151,14 @@ function changed() {
 
 function restore(key, record) {
   id = key;
+  conflict = false;
+  try { storedValue = localStorage.getItem(keyPrefix + id); } catch { storedValue = null; }
   selection = undefined;
   dirty = false;
   title.value = record.title;
   slug.value = record.slug;
   kind.value = record.kind;
+  savedRecord = record.updated ? JSON.stringify({title:record.title,body:record.body,kind:record.kind,slug:record.slug}) : "";
   blocks.reset(parse(record.body));
   setPreview(false);
   updateCount();
@@ -142,43 +166,120 @@ function restore(key, record) {
   try { localStorage.setItem(lastKey, id); } catch { /* editing still works */ }
 }
 
-function openDrafts() {
-  if (!save()) return;
+function recordText(record) {
+  const template = document.createElement("template");
+  template.innerHTML = record.body;
+  template.content.querySelectorAll("script,style,template").forEach(node => node.remove());
+  return template.content.textContent.replace(/\s+/gu, " ").trim();
+}
+
+function draftRecords(trash = false) {
+  const prefix = trash ? trashPrefix : keyPrefix;
+  const records = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(prefix) || key === lastKey) continue;
+    try { records.push([key.slice(prefix.length), checked(JSON.parse(localStorage.getItem(key)))]); }
+    catch { /* keep invalid entries available for manual recovery */ }
+  }
+  return records;
+}
+
+function renderDrafts() {
   const list = $("draft-list");
   list.replaceChildren();
-  const records = [];
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key?.startsWith(keyPrefix) || key === lastKey) continue;
-      try {
-        records.push([key.slice(keyPrefix.length), checked(JSON.parse(localStorage.getItem(key)))]);
-      } catch { /* leave invalid entries in storage for manual recovery */ }
+    const query = $("draft-search").value.trim().normalize("NFKC").toLocaleLowerCase("ja");
+    const inTrash = $("draft-view").value === "trash";
+    const records = draftRecords(inTrash).filter(([, record]) =>
+      (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
+      (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
+    const order = $("draft-sort").value;
+    records.sort(([ka, a], [kb, b]) => {
+      const time = (Number(b.updated) || 0) - (Number(a.updated) || 0);
+      const compared = order === "title" ? a.title.localeCompare(b.title, "ja") : order === "oldest" ? -time : time;
+      return compared || ka.localeCompare(kb);
+    });
+    for (const [key, record] of records) {
+      const row = document.createElement("div");
+      row.className = "draft-row";
+      if (inTrash) {
+        const label = document.createElement("span");
+        label.textContent = record.title || "無題の原稿";
+        const recover = document.createElement("button");
+        recover.textContent = "復元";
+        recover.onclick = () => {
+          try {
+            const newKey = crypto.randomUUID();
+            localStorage.setItem(keyPrefix + newKey, JSON.stringify({...record,updated:Date.now()}));
+            localStorage.removeItem(trashPrefix + key);
+            $("draft-message").textContent = "下書きへ復元しました。";
+            renderDrafts();
+          } catch { $("draft-message").textContent = "復元を完了できませんでした。空き容量を確認してください。"; }
+        };
+        row.append(label, recover);
+        list.append(row);
+        continue;
+      }
+      const open = document.createElement("button");
+      open.textContent = record.title || "無題の原稿";
+      const metadata = document.createElement("small");
+      const updated = new Date(Number(record.updated));
+      const date = Number.isFinite(updated.getTime()) ? updated.toLocaleString("ja-JP") : "更新日時不明";
+      metadata.textContent = (record.kind === "page" ? "固定ページ" : "投稿") + " · " + date + " · " + recordText(record).slice(0, 70);
+      open.append(metadata);
+      open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
+      row.append(open);
+      const duplicate = document.createElement("button");
+      duplicate.textContent = "複製";
+      duplicate.onclick = () => {
+        try {
+          const copy = {...record, title:((record.title || "無題の原稿") + " のコピー").slice(0,120), updated:Date.now()};
+          const key = crypto.randomUUID();
+          localStorage.setItem(keyPrefix + key, JSON.stringify(copy));
+          restore(key, copy);
+          $("draft-dialog").close();
+          title.focus();
+        } catch { $("draft-message").textContent = "複製を保存できませんでした。原稿は保持されています。"; }
+      };
+      row.append(duplicate);
+      const rename = document.createElement("button");
+      rename.textContent = "名前を変更";
+      rename.onclick = () => {
+        const name = prompt("下書きのタイトル（120文字以内）", record.title);
+        if (name === null) return;
+        if (name.trim().length > 120) { $("draft-message").textContent = "タイトルは120文字以内で入力してください。"; return; }
+        try {
+          if (localStorage.getItem(keyPrefix + key) !== JSON.stringify(record)) throw new Error();
+          const next = {...record,title:name.trim(),updated:Date.now()};
+          localStorage.setItem(keyPrefix + key, JSON.stringify(next));
+          if (key === id) restore(key, next);
+          renderDrafts();
+        } catch { $("draft-message").textContent = "変更できません。別タブの更新や空き容量を確認してください。"; }
+      };
+      row.append(rename);
+      const remove = document.createElement("button");
+      remove.textContent = "ゴミ箱へ";
+      remove.onclick = () => {
+        try {
+          if (localStorage.getItem(keyPrefix + key) !== JSON.stringify(record)) throw new Error();
+          localStorage.setItem(trashPrefix + key, JSON.stringify(record));
+          localStorage.removeItem(keyPrefix + key);
+        } catch { $("draft-message").textContent = "ゴミ箱へ移動できませんでした。原稿を確認してください。"; return; }
+        if (key === id) restore(crypto.randomUUID(), {title:"",body:"",slug:"",kind:"post"});
+        renderDrafts();
+      };
+      row.append(remove);
+      list.append(row);
     }
-  } catch {
-    list.textContent = "このブラウザーでは下書きを読み込めません。";
-  }
-  records.sort(([, a], [, b]) => b.updated - a.updated);
-  for (const [key, record] of records) {
-    const row = document.createElement("div");
-    row.className = "draft-row";
-    const open = document.createElement("button");
-    open.textContent = record.title || "無題の原稿";
-    open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
-    row.append(open);
-    const remove = document.createElement("button");
-    remove.textContent = "削除";
-    remove.onclick = () => {
-      if (!confirm("この下書きを削除しますか？")) return;
-      try { localStorage.removeItem(keyPrefix + key); } catch { status("削除できませんでした。"); return; }
-      if (key === id) restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
-      row.remove();
-      if (!list.children.length) list.textContent = "下書きはまだありません。";
-    };
-    row.append(remove);
-    list.append(row);
-  }
-  if (!list.textContent) list.textContent = "下書きはまだありません。";
+    if (!records.length) list.textContent = (query || $("draft-kind").value) ? "一致する下書きはありません。" : "下書きはまだありません。";
+  } catch { list.textContent = "このブラウザーでは下書きを読み込めません。"; }
+}
+
+function openDrafts() {
+  if (!save()) return;
+  $("draft-message").textContent = "";
+  renderDrafts();
   $("draft-dialog").showModal();
 }
 
@@ -287,6 +388,26 @@ function filename(value) {
     .replace(/^-|-$/g, "").slice(0, 64).replace(/-$/, "") || "article";
 }
 
+function downloadData(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], {type}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function backupAll() {
+  try {
+    const documents = draftRecords().map(([,record]) => ({title:record.title,body:record.body,kind:record.kind,slug:record.slug}));
+    const data = JSON.stringify({format:"moonpress-drafts",version:1,documents},null,2);
+    if (!documents.length) throw new Error("バックアップする下書きがありません。");
+    if (documents.length > 100 || new Blob([data]).size > 1100000) throw new Error("一括バックアップは100件・1.1MBまでです。原稿ごとに書き出してください。");
+    downloadData("moonpress-drafts.json",data,"application/json;charset=utf-8");
+    $("draft-message").textContent = documents.length + "件を書き出しました。";
+  } catch (error) { $("draft-message").textContent = error.message || "バックアップできませんでした。"; }
+}
+
 function download(extension) {
   const record = snapshot();
   const titleText = record.title || "無題の原稿";
@@ -306,16 +427,11 @@ function download(extension) {
     label.textContent = titleText;
     data = '<!doctype html><html lang="ja"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' + label.outerHTML +
-      '<style>body{width:min(46rem,calc(100% - 2rem));margin:3rem auto;font:1.05rem/1.7 system-ui,sans-serif;overflow-wrap:anywhere}blockquote{border-inline-start:.2rem solid #666;padding-inline-start:1rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:.35rem;text-align:start}li:has(>input[type=checkbox]){list-style:none}</style>' +
+      '<style>body{width:min(46rem,calc(100% - 2rem));margin:3rem auto;font:1.05rem/1.7 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}blockquote{border-inline-start:.2rem solid #666;padding-inline-start:1rem}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:.35rem;text-align:start}li:has(>input[type=checkbox]){list-style:none}</style>' +
       '</head><body><main>' + heading.outerHTML + record.body + '</main></body></html>';
     type = "text/html;charset=utf-8";
   }
-  const url = URL.createObjectURL(new Blob([data], {type}));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name + "." + extension;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadData(name + "." + extension, data, type);
 }
 
 async function translate(bytes, stream, limit) {
@@ -378,6 +494,17 @@ async function readShared(encoded) {
   }
 }
 
+async function readBackupFile(file) {
+  try {
+    if (!file || file.size > 1100000 || !(/\.json$/i.test(file.name) || file.type === "application/json")) {
+      throw new Error("1.1MB以内のJSONファイルを一つ選んでください。");
+    }
+    $("import-json").value = await file.text();
+    $("import-error").textContent = "ファイルを読み込みました。内容を確認して下書きとして保存してください。";
+    $("import-json").focus();
+  } catch (error) { $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
+}
+
 function startEditor() {
   blocks = makeBlocks(editor, changed, linkURL);
   blocks.reset(document.createDocumentFragment());
@@ -390,6 +517,8 @@ function startEditor() {
   } catch {
     status("前回の下書きを開けませんでした。");
   }
+  editor.addEventListener("compositionstart", () => { composing = true; clearTimeout(countTimer); });
+  editor.addEventListener("compositionend", () => { composing = false; updateCount(); });
   document.addEventListener("selectionchange", retainSelection);
   for (const node of [title, editor, slug, kind]) node.addEventListener("input", changed);
   editor.addEventListener("paste", (event) => {
@@ -437,12 +566,34 @@ function startEditor() {
       format("insertHTML", link.outerHTML);
     } else format("createLink", url);
   };
+  function toggleFocusMode() {
+    const active = document.body.classList.toggle("focus-mode");
+    $("focus-mode").setAttribute("aria-pressed", String(active));
+    $("focus-mode").textContent = active ? "通常の編集に戻る" : "集中編集";
+  }
+  function findArticle(direction) {
+    const result = blocks.find($("article-search").value.trim(), direction);
+    $("find-status").textContent = result.total ? result.position + " / " + result.total + "ブロック" : "一致するブロックはありません。";
+  }
+  $("article-search").oninput = () => findArticle(0);
+  $("find-next").onclick = () => findArticle(1);
+  $("find-previous").onclick = () => findArticle(-1);
+  $("article-search").onkeydown = event => {
+    if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); findArticle(event.shiftKey ? -1 : 1); }
+  };
+  $("focus-mode").onclick = toggleFocusMode;
+  $("shortcut-help").onclick = () => $("shortcut-dialog").showModal();
   $("new").onclick = () => {
     if (!save()) return;
     restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
     title.focus();
   };
   $("open").onclick = openDrafts;
+  $("backup-all").onclick = backupAll;
+  $("draft-search").oninput = renderDrafts;
+  $("draft-kind").onchange = renderDrafts;
+  $("draft-sort").onchange = renderDrafts;
+  $("draft-view").onchange = renderDrafts;
   $("preview-button").onclick = () => setPreview(!previewing);
   $("share-button").onclick = share;
   $("publish-button").onclick = () => {
@@ -458,7 +609,18 @@ function startEditor() {
       $("share-error").textContent = "選択したURLをコピーしてください。";
     }
   };
+  $("import-dialog").addEventListener("dragover", event => event.preventDefault());
+  $("import-dialog").addEventListener("drop", event => {
+    event.preventDefault();
+    if (event.dataTransfer.files.length !== 1) {
+      $("import-error").textContent = "JSONファイルを一つずつドロップしてください。";
+      return;
+    }
+    readBackupFile(event.dataTransfer.files[0]);
+  });
+  $("import-file").onchange = () => readBackupFile($("import-file").files[0]);
   $("import-backup").onclick = () => {
+    $("import-file").value = "";
     $("import-json").value = "";
     $("import-error").textContent = "";
     $("import-dialog").showModal();
@@ -469,7 +631,31 @@ function startEditor() {
       const raw = $("import-json").value;
       if (raw.length > 1100000) throw new Error("原稿JSONが長すぎます。");
       const backup = JSON.parse(raw);
-      if (backup.format !== "moonpress-draft" || backup.version !== 1) {
+      if (backup?.format === "moonpress-drafts" && backup.version === 1) {
+        if (!Array.isArray(backup.documents) || !backup.documents.length || backup.documents.length > 100) throw new Error("一括復元は1〜100件です。");
+        const records = backup.documents.map(value => {
+          const record = checked(value);
+          return {title:record.title,body:sanitizeHTML(parse(record.body)),kind:record.kind,slug:record.slug,updated:Date.now()};
+        });
+        if (!save()) throw new Error("現在の原稿を保存できません。先に書き出して保管してください。");
+        const added = [];
+        try {
+          for (const record of records) {
+            const key = crypto.randomUUID();
+            localStorage.setItem(keyPrefix + key, JSON.stringify(record));
+            added.push(key);
+          }
+        } catch (error) {
+          for (const key of added) localStorage.removeItem(keyPrefix + key);
+          throw new Error("空き容量不足などにより復元できませんでした。既存の原稿は保持されています。");
+        }
+        restore(added[0], records[0]);
+        $("import-dialog").close();
+        status(records.length + "件を新しい下書きとして復元しました。");
+        title.focus();
+        return;
+      }
+      if (backup?.format !== "moonpress-draft" || backup.version !== 1) {
         throw new Error("MoonPressの原稿JSONを入力してください。");
       }
       const document = checked(backup.document);
@@ -488,6 +674,12 @@ function startEditor() {
       $("import-error").textContent = error.message || "原稿JSONを確認してください。";
     }
   };
+  $("copy-markdown").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(markdown(parse(snapshot().body)));
+      status("Markdown本文をコピーしました。");
+    } catch { status("コピーできませんでした。Markdownを書き出して保管してください。"); }
+  };
   $("backup").onclick = () => download("json");
   $("download").onclick = () => download("md");
   $("export").onclick = () => download("html");
@@ -495,9 +687,31 @@ function startEditor() {
     button.onclick = () => $(button.dataset.close).close();
   }
   window.addEventListener("keydown", event => {
+    if (!event.isComposing && !document.querySelector("dialog[open]") && (event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      toggleFocusMode();
+    }
+    if (!event.isComposing && !document.querySelector("dialog[open]") && (event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      setPreview(!previewing);
+    }
     if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
       if (save()) status("このブラウザーに保存済み");
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") save();
+  });
+  window.addEventListener("beforeunload", event => {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+  window.addEventListener("storage", event => {
+    if ((event.key === keyPrefix + id || event.key === null) && event.newValue !== storedValue) {
+      conflict = true;
+      status("別タブで原稿が更新されました。JSONを書き出して保管するか、再読み込みしてください。");
     }
   });
   window.addEventListener("pagehide", save);
