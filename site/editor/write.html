@@ -67,7 +67,9 @@
   <h2>リンクを挿入</h2><label>公開URL <input id="link-url" type="url" placeholder="https://…" required></label>
   <p id="link-error" role="alert"></p><div class="dialog-buttons"><button type="button" data-close="link-dialog">閉じる</button><button class="accent">挿入</button></div>
 </form></dialog>
-<dialog id="draft-dialog"><h2>このブラウザーの下書き</h2><div id="draft-list"></div>
+<dialog id="draft-dialog"><h2>このブラウザーの下書き</h2>
+<label>下書きを検索 <input type="search" id="draft-search" autocomplete="off"></label>
+<div id="draft-list"></div>
 <div class="dialog-buttons"><button type="button" data-close="draft-dialog">閉じる</button></div></dialog>
 <dialog id="share-dialog"><h2>記事をリンクで共有</h2>
 <p>リンクを知っている人は記事を読めます。本文はリンク自体に入り、サイトの投稿一覧には追加されません。</p>
