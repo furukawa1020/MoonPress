@@ -7,6 +7,7 @@ const kind = $("kind");
 const slug = $("slug");
 const keyPrefix = "moonpress-writer:v1:";
 const lastKey = keyPrefix + "current";
+const trashPrefix = "moonpress-writer:trash:v1:";
 const maxBody = 160_000;
 const maxShare = 18_000;
 const allowed = new Set(["P", "DIV", "H2", "H3", "BLOCKQUOTE", "B", "STRONG",
@@ -172,12 +173,13 @@ function recordText(record) {
   return template.content.textContent.replace(/\s+/gu, " ").trim();
 }
 
-function draftRecords() {
+function draftRecords(trash = false) {
+  const prefix = trash ? trashPrefix : keyPrefix;
   const records = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key?.startsWith(keyPrefix) || key === lastKey) continue;
-    try { records.push([key.slice(keyPrefix.length), checked(JSON.parse(localStorage.getItem(key)))]); }
+    if (!key?.startsWith(prefix) || key === lastKey) continue;
+    try { records.push([key.slice(prefix.length), checked(JSON.parse(localStorage.getItem(key)))]); }
     catch { /* keep invalid entries available for manual recovery */ }
   }
   return records;
@@ -188,7 +190,8 @@ function renderDrafts() {
   list.replaceChildren();
   try {
     const query = $("draft-search").value.trim().normalize("NFKC").toLocaleLowerCase("ja");
-    const records = draftRecords().filter(([, record]) =>
+    const inTrash = $("draft-view").value === "trash";
+    const records = draftRecords(inTrash).filter(([, record]) =>
       (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
     const order = $("draft-sort").value;
@@ -200,6 +203,24 @@ function renderDrafts() {
     for (const [key, record] of records) {
       const row = document.createElement("div");
       row.className = "draft-row";
+      if (inTrash) {
+        const label = document.createElement("span");
+        label.textContent = record.title || "無題の原稿";
+        const recover = document.createElement("button");
+        recover.textContent = "復元";
+        recover.onclick = () => {
+          try {
+            const newKey = crypto.randomUUID();
+            localStorage.setItem(keyPrefix + newKey, JSON.stringify({...record,updated:Date.now()}));
+            localStorage.removeItem(trashPrefix + key);
+            $("draft-message").textContent = "下書きへ復元しました。";
+            renderDrafts();
+          } catch { $("draft-message").textContent = "復元を完了できませんでした。空き容量を確認してください。"; }
+        };
+        row.append(label, recover);
+        list.append(row);
+        continue;
+      }
       const open = document.createElement("button");
       open.textContent = record.title || "無題の原稿";
       const metadata = document.createElement("small");
@@ -238,10 +259,13 @@ function renderDrafts() {
       };
       row.append(rename);
       const remove = document.createElement("button");
-      remove.textContent = "削除";
+      remove.textContent = "ゴミ箱へ";
       remove.onclick = () => {
-        if (!confirm("この下書きを削除しますか？")) return;
-        try { localStorage.removeItem(keyPrefix + key); } catch { status("削除できませんでした。"); return; }
+        try {
+          if (localStorage.getItem(keyPrefix + key) !== JSON.stringify(record)) throw new Error();
+          localStorage.setItem(trashPrefix + key, JSON.stringify(record));
+          localStorage.removeItem(keyPrefix + key);
+        } catch { $("draft-message").textContent = "ゴミ箱へ移動できませんでした。原稿を確認してください。"; return; }
         if (key === id) restore(crypto.randomUUID(), {title:"",body:"",slug:"",kind:"post"});
         renderDrafts();
       };
@@ -525,6 +549,7 @@ function startEditor() {
   $("draft-search").oninput = renderDrafts;
   $("draft-kind").onchange = renderDrafts;
   $("draft-sort").onchange = renderDrafts;
+  $("draft-view").onchange = renderDrafts;
   $("preview-button").onclick = () => setPreview(!previewing);
   $("share-button").onclick = share;
   $("publish-button").onclick = () => {
