@@ -75,7 +75,7 @@ export function makeBlocks(body, notify, imageURL) {
   let focused;
   let insertion;
   let engine;
-  const engineLoad = WebAssembly.instantiateStreaming(fetch(new URL("block-engine.wasm", import.meta.url)))
+  WebAssembly.instantiateStreaming(fetch(new URL("block-engine.wasm", import.meta.url)))
     .then(({instance}) => { engine = instance.exports; }).catch(() => {});
 
   function rows() { return Array.from(body.children); }
@@ -434,7 +434,6 @@ export function makeBlocks(body, notify, imageURL) {
   async function choose(tag) {
     const target = insertion;
     picker.close();
-    await engineLoad;
     if (tag !== "img") {
       insert(fresh(tag), target);
       return;
