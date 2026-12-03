@@ -68,3 +68,5 @@
 .writer.focus-mode .writer-block{border-color:transparent;padding-inline:0}
 
 .writer .draft-row{flex-wrap:wrap}.writer .draft-row button:first-child{min-width:0}
+
+.writer-paper :is(button,input,select,textarea,[contenteditable]){scroll-margin-block:9rem}

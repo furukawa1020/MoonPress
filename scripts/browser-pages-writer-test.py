@@ -32,7 +32,9 @@ with tempfile.TemporaryDirectory() as directory:
         browser = helpers['Browser'](driver_port, downloads, root / 'profile', javascript=True)
 
         def click(selector):
-            return browser.call('POST', f'/element/{browser.element(selector)}/click', {})
+            element = browser.element(selector)
+            browser.call('POST', '/execute/sync', {'script': 'arguments[0].scrollIntoView({block:"center"})', 'args': [{'element-6066-11e4-a52e-4f735466cecf': element}]})
+            return browser.call('POST', f'/element/{element}/click', {})
 
         def evaluate(source):
             return browser.call('POST', '/execute/sync', {'script': source, 'args': []})
