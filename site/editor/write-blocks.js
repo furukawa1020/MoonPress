@@ -166,6 +166,20 @@ export function makeBlocks(body, notify, imageURL) {
       code.value = node.textContent;
       code.setAttribute("aria-label", "コード");
       code.addEventListener("input", () => { node.textContent = code.value; });
+      code.addEventListener("keydown", event => {
+        if (event.key !== "Tab" || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+        event.preventDefault();
+        const start = code.selectionStart;
+        const end = code.selectionEnd;
+        const line = code.value.lastIndexOf("\n", start - 1) + 1;
+        if (event.shiftKey) {
+          const indent = code.value.slice(line).match(/^ {1,2}/)?.[0].length ?? 0;
+          if (!indent) return;
+          code.setRangeText("", line, line + indent, "start");
+          code.setSelectionRange(Math.max(line,start-indent), Math.max(line,end-indent));
+        } else code.setRangeText("  ",start,end,"end");
+        code.dispatchEvent(new Event("input", {bubbles:true}));
+      });
       content.append(code);
     } else {
       content.append(...nodes);
