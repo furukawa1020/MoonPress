@@ -388,6 +388,26 @@ function filename(value) {
     .replace(/^-|-$/g, "").slice(0, 64).replace(/-$/, "") || "article";
 }
 
+function downloadData(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], {type}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function backupAll() {
+  try {
+    const documents = draftRecords().map(([,record]) => ({title:record.title,body:record.body,kind:record.kind,slug:record.slug}));
+    const data = JSON.stringify({format:"moonpress-drafts",version:1,documents},null,2);
+    if (!documents.length) throw new Error("バックアップする下書きがありません。");
+    if (documents.length > 100 || new Blob([data]).size > 1100000) throw new Error("一括バックアップは100件・1.1MBまでです。原稿ごとに書き出してください。");
+    downloadData("moonpress-drafts.json",data,"application/json;charset=utf-8");
+    $("draft-message").textContent = documents.length + "件を書き出しました。";
+  } catch (error) { $("draft-message").textContent = error.message || "バックアップできませんでした。"; }
+}
+
 function download(extension) {
   const record = snapshot();
   const titleText = record.title || "無題の原稿";
@@ -411,12 +431,7 @@ function download(extension) {
       '</head><body><main>' + heading.outerHTML + record.body + '</main></body></html>';
     type = "text/html;charset=utf-8";
   }
-  const url = URL.createObjectURL(new Blob([data], {type}));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name + "." + extension;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadData(name + "." + extension, data, type);
 }
 
 async function translate(bytes, stream, limit) {
@@ -557,6 +572,7 @@ function startEditor() {
     title.focus();
   };
   $("open").onclick = openDrafts;
+  $("backup-all").onclick = backupAll;
   $("draft-search").oninput = renderDrafts;
   $("draft-kind").onchange = renderDrafts;
   $("draft-sort").onchange = renderDrafts;
