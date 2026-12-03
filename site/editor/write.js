@@ -614,7 +614,31 @@ function startEditor() {
       const raw = $("import-json").value;
       if (raw.length > 1100000) throw new Error("原稿JSONが長すぎます。");
       const backup = JSON.parse(raw);
-      if (backup.format !== "moonpress-draft" || backup.version !== 1) {
+      if (backup?.format === "moonpress-drafts" && backup.version === 1) {
+        if (!Array.isArray(backup.documents) || !backup.documents.length || backup.documents.length > 100) throw new Error("一括復元は1〜100件です。");
+        const records = backup.documents.map(value => {
+          const record = checked(value);
+          return {title:record.title,body:sanitizeHTML(parse(record.body)),kind:record.kind,slug:record.slug,updated:Date.now()};
+        });
+        if (!save()) throw new Error("現在の原稿を保存できません。先に書き出して保管してください。");
+        const added = [];
+        try {
+          for (const record of records) {
+            const key = crypto.randomUUID();
+            localStorage.setItem(keyPrefix + key, JSON.stringify(record));
+            added.push(key);
+          }
+        } catch (error) {
+          for (const key of added) localStorage.removeItem(keyPrefix + key);
+          throw new Error("空き容量不足などにより復元できませんでした。既存の原稿は保持されています。");
+        }
+        restore(added[0], records[0]);
+        $("import-dialog").close();
+        status(records.length + "件を新しい下書きとして復元しました。");
+        title.focus();
+        return;
+      }
+      if (backup?.format !== "moonpress-draft" || backup.version !== 1) {
         throw new Error("MoonPressの原稿JSONを入力してください。");
       }
       const document = checked(backup.document);
