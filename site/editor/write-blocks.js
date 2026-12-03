@@ -113,6 +113,7 @@ export function makeBlocks(body, notify, imageURL) {
         item.append(button("", () => focus(row)));
         outlineItems.set(row, item);
       }
+      item.hidden = by("outline-headings").checked && !["h2","h3"].includes(kind);
       const text = preview ? label + " · " + preview : label;
       if (item.firstChild.textContent !== text) item.firstChild.textContent = text;
       if (outline.children[index] !== item) outline.insertBefore(item, outline.children[index] ?? null);
@@ -491,6 +492,7 @@ export function makeBlocks(body, notify, imageURL) {
   undo.onclick = () => restore(history, forward);
   redo.onclick = () => restore(forward, history);
   outline.parentElement.addEventListener("toggle", refresh);
+  by("outline-headings").addEventListener("change", refresh);
   body.addEventListener("input", refresh);
   imageDialog.querySelector("[name=src]").oninput = event => event.target.setCustomValidity("");
   imageDialog.querySelector("[type=button]").onclick = () => imageDialog.close();
