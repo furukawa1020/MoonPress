@@ -234,7 +234,7 @@ function renderDrafts() {
       duplicate.textContent = "複製";
       duplicate.onclick = () => {
         try {
-          const copy = {...record, title:((record.title || "無題の原稿") + " のコピー").slice(0,120), updated:Date.now()};
+          const copy = {...record, slug:"", title:((record.title || "無題の原稿") + " のコピー").slice(0,120), updated:Date.now()};
           const key = crypto.randomUUID();
           localStorage.setItem(keyPrefix + key, JSON.stringify(copy));
           restore(key, copy);
