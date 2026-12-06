@@ -172,6 +172,11 @@ export function makeBlocks(body, notify, imageURL) {
         const start = code.selectionStart;
         const end = code.selectionEnd;
         const line = code.value.lastIndexOf("\n", start - 1) + 1;
+        if (code.value.slice(start,end).includes("\n")) {
+          const selected=code.value.slice(line,end);const lines=selected.split("\n");
+          const changedLines=lines.map(text=>event.shiftKey?text.replace(/^ {1,2}/,""):"  "+text).join("\n");
+          code.setRangeText(changedLines,line,end,"select");code.dispatchEvent(new Event("input",{bubbles:true}));return;
+        }
         if (event.shiftKey) {
           const indent = code.value.slice(line).match(/^ {1,2}/)?.[0].length ?? 0;
           if (!indent) return;
