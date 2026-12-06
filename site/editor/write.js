@@ -603,7 +603,8 @@ function startEditor() {
   $("draft-reset").onclick = () => {$("draft-search").value="";$("draft-kind").value="";$("draft-view").value="drafts";$("draft-sort").value="newest";renderDrafts();};
   $("open").onclick = openDrafts;
   $("backup-all").onclick = backupAll;
-  $("draft-search").oninput = renderDrafts;
+  try { $("draft-search").value=sessionStorage.getItem("moonpress-draft-query")||""; } catch {}
+  $("draft-search").oninput = () => {try{sessionStorage.setItem("moonpress-draft-query",$("draft-search").value);}catch{}renderDrafts();};
   $("draft-kind").onchange = renderDrafts;
   $("draft-sort").onchange = renderDrafts;
   $("draft-view").onchange = renderDrafts;
