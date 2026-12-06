@@ -400,7 +400,7 @@ function downloadData(name, data, type) {
 function backupAll() {
   try {
     const documents = draftRecords().map(([,record]) => ({title:record.title,body:record.body,kind:record.kind,slug:record.slug}));
-    const data = JSON.stringify({format:"moonpress-drafts",version:1,documents},null,2);
+    const data = JSON.stringify({format:"moonpress-drafts",version:1,createdAt:new Date().toISOString(),documents},null,2);
     if (!documents.length) throw new Error("バックアップする下書きがありません。");
     if (documents.length > 100 || new Blob([data]).size > 1100000) throw new Error("一括バックアップは100件・1.1MBまでです。原稿ごとに書き出してください。");
     downloadData("moonpress-drafts.json",data,"application/json;charset=utf-8");
