@@ -412,6 +412,7 @@ export function makeBlocks(body, notify, imageURL) {
     if(tag === "table") actions.append(button("選択行を複製",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);cell.parentElement.after(cell.parentElement.cloneNode(true));const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
     if(tag === "table") actions.append(button("選択セルを空にする",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);cell.replaceChildren();const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
     if(tag === "p") node.addEventListener("keydown",event=>{if(event.key!=="Enter"||event.isComposing||event.shiftKey||event.ctrlKey||event.metaKey||node.textContent.trim())return;event.preventDefault();insert(fresh("p"),{after:row});});
+    if(tag === "p") node.addEventListener("keydown",event=>{const selection=window.getSelection();if(event.key!=="Backspace"||event.isComposing||!selection.isCollapsed||selection.anchorOffset!==0||selection.anchorNode!==node.firstChild)return;const previous=row.previousElementSibling;if(previous?.read()[0]?.nodeName!=="P")return;event.preventDefault();const control=Array.from(actions.children).find(b=>b.textContent==="前の段落と結合");control?.click();});
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
