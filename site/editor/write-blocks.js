@@ -387,6 +387,7 @@ export function makeBlocks(body, notify, imageURL) {
 
     function replaceContent(nodes) { remember(); const next = wrap(nodes); row.replaceWith(next); focus(next); changed(); }
     actions.append(button("本文として複製", () => { const paragraph = document.createElement("p"); paragraph.textContent = row.read().map(n => n.textContent).join("\n"); remember(); const next = wrap([paragraph]); row.after(next); focus(next); changed(); }));
+    if (inlineBlocks.has(tag)) actions.append(button("コードに変換", () => { const pre = document.createElement("pre"); pre.textContent = node.textContent; replaceContent([pre]); }));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
