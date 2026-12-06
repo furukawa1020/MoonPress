@@ -494,7 +494,9 @@ async function readShared(encoded) {
   }
 }
 
+let importReadVersion = 0;
 async function readBackupFile(file) {
+  const version = ++importReadVersion;
   try {
     if (!file || file.size > 1100000 || !(/\.json$/i.test(file.name) || file.type === "application/json")) {
       throw new Error("1.1MB以内のJSONファイルを一つ選んでください。");
@@ -502,10 +504,11 @@ async function readBackupFile(file) {
     let text;
     try { text = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer()); }
     catch { throw new Error("UTF-8のJSONファイルを選んでください。文字コードを読み込めません。"); }
+    if (version !== importReadVersion) return;
     $("import-json").value = text.replace(/^\uFEFF/, "");
     $("import-error").textContent = "ファイルを読み込みました。内容を確認して下書きとして保存してください。";
     $("import-json").focus();
-  } catch (error) { $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
+  } catch (error) { if (version === importReadVersion) $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
 }
 
 function startEditor() {
@@ -623,6 +626,7 @@ function startEditor() {
   });
   $("import-file").onchange = () => readBackupFile($("import-file").files[0]);
   $("import-backup").onclick = () => {
+    importReadVersion++;
     $("import-file").value = "";
     $("import-json").value = "";
     $("import-error").textContent = "";
