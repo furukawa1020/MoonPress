@@ -172,6 +172,11 @@ export function makeBlocks(body, notify, imageURL) {
         const start = code.selectionStart;
         const end = code.selectionEnd;
         const line = code.value.lastIndexOf("\n", start - 1) + 1;
+        if (code.value.slice(start,end).includes("\n")) {
+          const selected=code.value.slice(line,end);const lines=selected.split("\n");
+          const changedLines=lines.map(text=>event.shiftKey?text.replace(/^ {1,2}/,""):"  "+text).join("\n");
+          code.setRangeText(changedLines,line,end,"select");code.dispatchEvent(new Event("input",{bubbles:true}));return;
+        }
         if (event.shiftKey) {
           const indent = code.value.slice(line).match(/^ {1,2}/)?.[0].length ?? 0;
           if (!indent) return;
@@ -180,6 +185,12 @@ export function makeBlocks(body, notify, imageURL) {
         } else code.setRangeText("  ",start,end,"end");
         code.dispatchEvent(new Event("input", {bubbles:true}));
       });
+      const count=document.createElement("output");
+      const updateLines=()=>{count.textContent=(code.value.split("\n").length)+"行";};
+      code.addEventListener("input",updateLines);updateLines();content.append(count);
+      const numbers=document.createElement("pre");numbers.hidden=true;numbers.setAttribute("aria-hidden","true");
+      const updateNumbers=()=>{numbers.textContent=code.value.split("\n").map((_,i)=>i+1).join("\n");};
+      code.addEventListener("input",updateNumbers);actions.append(button("行番号を切り替え",()=>{numbers.hidden=!numbers.hidden;updateNumbers();}));content.append(numbers);
       content.append(code);
     } else {
       content.append(...nodes);
@@ -385,6 +396,23 @@ export function makeBlocks(body, notify, imageURL) {
       }));
     }
 
+    function replaceContent(nodes) { remember(); const next = wrap(nodes); row.replaceWith(next); focus(next); changed(); }
+    actions.append(button("本文として複製", () => { const paragraph = document.createElement("p"); paragraph.textContent = row.read().map(n => n.textContent).join("\n"); remember(); const next = wrap([paragraph]); row.after(next); focus(next); changed(); }));
+    if (inlineBlocks.has(tag)) actions.append(button("コードに変換", () => { const pre = document.createElement("pre"); pre.textContent = node.textContent; replaceContent([pre]); }));
+    if (tag === "pre") actions.append(button("本文に変換", () => { const paragraph = document.createElement("p"); paragraph.textContent = node.textContent; replaceContent([paragraph]); }));
+    if (tag === "figure" && node.querySelector("img")) actions.append(button("キャプションを解除", () => { if (node.querySelector("figcaption")?.textContent.trim() && !confirm("説明文を画像から外します。元に戻す操作で復元できます。続けますか？")) return; replaceContent([node.querySelector("img").cloneNode(true)]); }));
+    if (tag === "p") actions.append(button("前の段落と結合", () => { const previous = row.previousElementSibling; if (!previous || previous.read().length !== 1 || previous.read()[0].nodeName !== "P") return; remember(); const paragraph = previous.read()[0].cloneNode(true); paragraph.append(document.createElement("br"), ...Array.from(node.childNodes, n=>n.cloneNode(true))); const next=wrap([paragraph]); previous.replaceWith(next); row.remove(); focus(next); changed(); }));
+    if (["p","blockquote"].includes(tag)) actions.append(button("改行で段落を分割", () => { const parts = node.innerHTML.split(/<br\s*\/?>(?:\n)?|<\/p>\s*<p[^>]*>/i); if(parts.length<2)return; const nodes=parts.map(part=>{const paragraph=document.createElement("p");paragraph.innerHTML=part;return paragraph}); remember();const next=nodes.map(n=>wrap([n]));row.replaceWith(...next);focus(next[0]);changed(); }));
+    if (taskList(node)) actions.append(button("通常の箇条書きへ", () => { const list=document.createElement("ul");for(const item of node.children){const li=document.createElement("li");for(const child of item.childNodes)if(child.nodeName!=="INPUT")li.append(child.cloneNode(true));list.append(li)}replaceContent([list]); }));
+    if (tag === "ul" && !taskList(node)) actions.append(button("タスクリストへ", () => { const list=document.createElement("ul");for(const item of node.children){const next=taskItem();next.lastElementChild.replaceChildren(...Array.from(item.childNodes,n=>n.cloneNode(true)));list.append(next)}replaceContent([list]); }));
+    if (taskList(node)) actions.append(button("選択タスクを削除", () => { const item=focused?.closest("li");if(!item||!node.contains(item)||node.children.length<2)return;remember(row);item.remove();focus(row);changed(); }));
+    if (taskList(node)) for (const step of [-1,1]) actions.append(button(step<0?"タスクを上へ":"タスクを下へ", () => {const item=focused?.closest("li");if(!item||!node.contains(item))return;const target=step<0?item.previousElementSibling:item.nextElementSibling;if(!target)return;remember(row);if(step<0)target.before(item);else target.after(item);item.querySelector("span")?.focus();changed();}));
+    if(tag === "table") actions.append(button("選択行の下に挿入",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);const next=document.createElement("tr");tableCells(next,"td",cell.parentElement.cells.length);cell.parentElement.after(next);const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
+    if(tag === "table") actions.append(button("選択列の右に挿入",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);const index=cell.cellIndex;for(const tr of node.rows){const next=document.createElement(tr.cells[index].nodeName.toLowerCase());tr.cells[index].after(next);}const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
+    if(tag === "table") actions.append(button("選択行を複製",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);cell.parentElement.after(cell.parentElement.cloneNode(true));const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
+    if(tag === "table") actions.append(button("選択セルを空にする",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);cell.replaceChildren();const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
+    if(tag === "p") node.addEventListener("keydown",event=>{if(event.key!=="Enter"||event.isComposing||event.shiftKey||event.ctrlKey||event.metaKey||node.textContent.trim())return;event.preventDefault();insert(fresh("p"),{after:row});});
+    if(tag === "p") node.addEventListener("keydown",event=>{const selection=window.getSelection();if(event.key!=="Backspace"||event.isComposing||!selection.isCollapsed||selection.anchorOffset!==0||selection.anchorNode!==node.firstChild)return;const previous=row.previousElementSibling;if(previous?.read()[0]?.nodeName!=="P")return;event.preventDefault();const control=Array.from(actions.children).find(b=>b.textContent==="前の段落と結合");control?.click();});
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);

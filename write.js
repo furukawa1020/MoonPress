@@ -59,6 +59,7 @@ function cleaned(root) {
     if (allowed.has(tag) && (tag !== "A" || url)) {
       target = document.createElement(tag);
       if (url) target.href = url;
+      if (tag === "TH") target.scope = "col";
       if (tag === "IMG") {
         const src = linkURL(from.getAttribute("src"));
         if (!src) return;
@@ -194,6 +195,7 @@ function renderDrafts() {
     const records = draftRecords(inTrash).filter(([, record]) =>
       (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
+    $("draft-result-count").textContent = records.length + " / " + draftRecords(inTrash).length + "件";
     const order = $("draft-sort").value;
     records.sort(([ka, a], [kb, b]) => {
       const time = (Number(b.updated) || 0) - (Number(a.updated) || 0);
@@ -226,7 +228,7 @@ function renderDrafts() {
       const metadata = document.createElement("small");
       const updated = new Date(Number(record.updated));
       const date = Number.isFinite(updated.getTime()) ? updated.toLocaleString("ja-JP") : "更新日時不明";
-      metadata.textContent = (record.kind === "page" ? "固定ページ" : "投稿") + " · " + date + " · " + recordText(record).slice(0, 70);
+      metadata.textContent = Array.from(recordText(record).replace(/\s/gu, "")).length + "文字 · " + (record.kind === "page" ? "固定ページ" : "投稿") + " · " + date + " · " + recordText(record).slice(0, 70);
       open.append(metadata);
       open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
       row.append(open);
@@ -234,7 +236,7 @@ function renderDrafts() {
       duplicate.textContent = "複製";
       duplicate.onclick = () => {
         try {
-          const copy = {...record, title:((record.title || "無題の原稿") + " のコピー").slice(0,120), updated:Date.now()};
+          const copy = {...record, slug:"", title:((record.title || "無題の原稿") + " のコピー").slice(0,120), updated:Date.now()};
           const key = crypto.randomUUID();
           localStorage.setItem(keyPrefix + key, JSON.stringify(copy));
           restore(key, copy);
@@ -400,7 +402,7 @@ function downloadData(name, data, type) {
 function backupAll() {
   try {
     const documents = draftRecords().map(([,record]) => ({title:record.title,body:record.body,kind:record.kind,slug:record.slug}));
-    const data = JSON.stringify({format:"moonpress-drafts",version:1,documents},null,2);
+    const data = JSON.stringify({format:"moonpress-drafts",version:1,createdAt:new Date().toISOString(),documents},null,2);
     if (!documents.length) throw new Error("バックアップする下書きがありません。");
     if (documents.length > 100 || new Blob([data]).size > 1100000) throw new Error("一括バックアップは100件・1.1MBまでです。原稿ごとに書き出してください。");
     downloadData("moonpress-drafts.json",data,"application/json;charset=utf-8");
@@ -451,7 +453,11 @@ async function translate(bytes, stream, limit) {
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
+let sharing = false;
 async function share() {
+  if (sharing) return;
+  sharing = true;
+  $("share-button").disabled = true;
   const out = $("share-url");
   const error = $("share-error");
   $("share-field").hidden = true;
@@ -474,7 +480,7 @@ async function share() {
     $("copy").hidden = false;
   } catch (reason) {
     error.textContent = reason.message || "リンクを作成できませんでした。";
-  }
+  } finally { sharing = false; $("share-button").disabled = false; }
 }
 
 async function readShared(encoded) {
@@ -494,15 +500,21 @@ async function readShared(encoded) {
   }
 }
 
+let importReadVersion = 0;
 async function readBackupFile(file) {
+  const version = ++importReadVersion;
   try {
     if (!file || file.size > 1100000 || !(/\.json$/i.test(file.name) || file.type === "application/json")) {
       throw new Error("1.1MB以内のJSONファイルを一つ選んでください。");
     }
-    $("import-json").value = await file.text();
+    let text;
+    try { text = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer()); }
+    catch { throw new Error("UTF-8のJSONファイルを選んでください。文字コードを読み込めません。"); }
+    if (version !== importReadVersion) return;
+    $("import-json").value = text.replace(/^\uFEFF/, "");
     $("import-error").textContent = "ファイルを読み込みました。内容を確認して下書きとして保存してください。";
     $("import-json").focus();
-  } catch (error) { $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
+  } catch (error) { if (version === importReadVersion) $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
 }
 
 function startEditor() {
@@ -588,9 +600,11 @@ function startEditor() {
     restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
     title.focus();
   };
+  $("draft-reset").onclick = () => {$("draft-search").value="";$("draft-kind").value="";$("draft-view").value="drafts";$("draft-sort").value="newest";renderDrafts();};
   $("open").onclick = openDrafts;
   $("backup-all").onclick = backupAll;
-  $("draft-search").oninput = renderDrafts;
+  try { $("draft-search").value=sessionStorage.getItem("moonpress-draft-query")||""; } catch {}
+  $("draft-search").oninput = () => {try{sessionStorage.setItem("moonpress-draft-query",$("draft-search").value);}catch{}renderDrafts();};
   $("draft-kind").onchange = renderDrafts;
   $("draft-sort").onchange = renderDrafts;
   $("draft-view").onchange = renderDrafts;
@@ -620,6 +634,7 @@ function startEditor() {
   });
   $("import-file").onchange = () => readBackupFile($("import-file").files[0]);
   $("import-backup").onclick = () => {
+    importReadVersion++;
     $("import-file").value = "";
     $("import-json").value = "";
     $("import-error").textContent = "";
@@ -637,6 +652,8 @@ function startEditor() {
           const record = checked(value);
           return {title:record.title,body:sanitizeHTML(parse(record.body)),kind:record.kind,slug:record.slug,updated:Date.now()};
         });
+        const pages=records.filter(r=>r.kind==="page").length;
+        if(!confirm(records.length+"件（投稿"+(records.length-pages)+"件・固定ページ"+pages+"件）を新しい下書きとして復元しますか？"))return;
         if (!save()) throw new Error("現在の原稿を保存できません。先に書き出して保管してください。");
         const added = [];
         try {
