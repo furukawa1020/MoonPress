@@ -499,7 +499,10 @@ async function readBackupFile(file) {
     if (!file || file.size > 1100000 || !(/\.json$/i.test(file.name) || file.type === "application/json")) {
       throw new Error("1.1MB以内のJSONファイルを一つ選んでください。");
     }
-    $("import-json").value = await file.text();
+    let text;
+    try { text = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer()); }
+    catch { throw new Error("UTF-8のJSONファイルを選んでください。文字コードを読み込めません。"); }
+    $("import-json").value = text.replace(/^\uFEFF/, "");
     $("import-error").textContent = "ファイルを読み込みました。内容を確認して下書きとして保存してください。";
     $("import-json").focus();
   } catch (error) { $("import-error").textContent = error.message || "ファイルを読み込めませんでした。"; }
