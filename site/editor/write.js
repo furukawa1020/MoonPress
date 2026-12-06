@@ -451,7 +451,11 @@ async function translate(bytes, stream, limit) {
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
+let sharing = false;
 async function share() {
+  if (sharing) return;
+  sharing = true;
+  $("share-button").disabled = true;
   const out = $("share-url");
   const error = $("share-error");
   $("share-field").hidden = true;
@@ -474,7 +478,7 @@ async function share() {
     $("copy").hidden = false;
   } catch (reason) {
     error.textContent = reason.message || "リンクを作成できませんでした。";
-  }
+  } finally { sharing = false; $("share-button").disabled = false; }
 }
 
 async function readShared(encoded) {
