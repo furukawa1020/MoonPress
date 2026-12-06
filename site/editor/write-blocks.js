@@ -391,6 +391,7 @@ export function makeBlocks(body, notify, imageURL) {
     if (tag === "pre") actions.append(button("本文に変換", () => { const paragraph = document.createElement("p"); paragraph.textContent = node.textContent; replaceContent([paragraph]); }));
     if (tag === "figure" && node.querySelector("img")) actions.append(button("キャプションを解除", () => { if (node.querySelector("figcaption")?.textContent.trim() && !confirm("説明文を画像から外します。元に戻す操作で復元できます。続けますか？")) return; replaceContent([node.querySelector("img").cloneNode(true)]); }));
     if (tag === "p") actions.append(button("前の段落と結合", () => { const previous = row.previousElementSibling; if (!previous || previous.read().length !== 1 || previous.read()[0].nodeName !== "P") return; remember(); const paragraph = previous.read()[0].cloneNode(true); paragraph.append(document.createElement("br"), ...Array.from(node.childNodes, n=>n.cloneNode(true))); const next=wrap([paragraph]); previous.replaceWith(next); row.remove(); focus(next); changed(); }));
+    if (["p","blockquote"].includes(tag)) actions.append(button("改行で段落を分割", () => { const parts = node.innerHTML.split(/<br\s*\/?>(?:\n)?|<\/p>\s*<p[^>]*>/i); if(parts.length<2)return; const nodes=parts.map(part=>{const paragraph=document.createElement("p");paragraph.innerHTML=part;return paragraph}); remember();const next=nodes.map(n=>wrap([n]));row.replaceWith(...next);focus(next[0]);changed(); }));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
