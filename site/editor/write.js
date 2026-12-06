@@ -195,6 +195,7 @@ function renderDrafts() {
     const records = draftRecords(inTrash).filter(([, record]) =>
       (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
+    $("draft-result-count").textContent = records.length + " / " + draftRecords(inTrash).length + "件";
     const order = $("draft-sort").value;
     records.sort(([ka, a], [kb, b]) => {
       const time = (Number(b.updated) || 0) - (Number(a.updated) || 0);
