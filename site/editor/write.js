@@ -59,6 +59,7 @@ function cleaned(root) {
     if (allowed.has(tag) && (tag !== "A" || url)) {
       target = document.createElement(tag);
       if (url) target.href = url;
+      if (tag === "TH") target.scope = "col";
       if (tag === "IMG") {
         const src = linkURL(from.getAttribute("src"));
         if (!src) return;
