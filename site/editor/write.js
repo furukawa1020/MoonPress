@@ -652,6 +652,8 @@ function startEditor() {
           const record = checked(value);
           return {title:record.title,body:sanitizeHTML(parse(record.body)),kind:record.kind,slug:record.slug,updated:Date.now()};
         });
+        const pages=records.filter(r=>r.kind==="page").length;
+        if(!confirm(records.length+"件（投稿"+(records.length-pages)+"件・固定ページ"+pages+"件）を新しい下書きとして復元しますか？"))return;
         if (!save()) throw new Error("現在の原稿を保存できません。先に書き出して保管してください。");
         const added = [];
         try {

@@ -34,7 +34,14 @@ with tempfile.TemporaryDirectory() as directory:
         def click(selector):
             element = browser.element(selector)
             browser.call('POST', '/execute/sync', {'script': 'arguments[0].scrollIntoView({block:"center"})', 'args': [{'element-6066-11e4-a52e-4f735466cecf': element}]})
-            return browser.call('POST', f'/element/{element}/click', {})
+            result = browser.call('POST', f'/element/{element}/click', {})
+            try:
+                message = browser.call('GET', '/alert/text')
+                if '件（投稿' in message:
+                    browser.call('POST', '/alert/accept', {})
+            except RuntimeError as error:
+                if 'no such alert' not in str(error): raise
+            return result
 
         def evaluate(source):
             return browser.call('POST', '/execute/sync', {'script': source, 'args': []})
