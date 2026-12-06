@@ -411,6 +411,7 @@ export function makeBlocks(body, notify, imageURL) {
     if(tag === "table") actions.append(button("選択列の右に挿入",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);const index=cell.cellIndex;for(const tr of node.rows){const next=document.createElement(tr.cells[index].nodeName.toLowerCase());tr.cells[index].after(next);}const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
     if(tag === "table") actions.append(button("選択行を複製",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);cell.parentElement.after(cell.parentElement.cloneNode(true));const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
     if(tag === "table") actions.append(button("選択セルを空にする",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);cell.replaceChildren();const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
+    if(tag === "p") node.addEventListener("keydown",event=>{if(event.key!=="Enter"||event.isComposing||event.shiftKey||event.ctrlKey||event.metaKey||node.textContent.trim())return;event.preventDefault();insert(fresh("p"),{after:row});});
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
