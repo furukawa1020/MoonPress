@@ -396,6 +396,7 @@ export function makeBlocks(body, notify, imageURL) {
     if (tag === "ul" && !taskList(node)) actions.append(button("タスクリストへ", () => { const list=document.createElement("ul");for(const item of node.children){const next=taskItem();next.lastElementChild.replaceChildren(...Array.from(item.childNodes,n=>n.cloneNode(true)));list.append(next)}replaceContent([list]); }));
     if (taskList(node)) actions.append(button("選択タスクを削除", () => { const item=focused?.closest("li");if(!item||!node.contains(item)||node.children.length<2)return;remember(row);item.remove();focus(row);changed(); }));
     if (taskList(node)) for (const step of [-1,1]) actions.append(button(step<0?"タスクを上へ":"タスクを下へ", () => {const item=focused?.closest("li");if(!item||!node.contains(item))return;const target=step<0?item.previousElementSibling:item.nextElementSibling;if(!target)return;remember(row);if(step<0)target.before(item);else target.after(item);item.querySelector("span")?.focus();changed();}));
+    if(tag === "table") actions.append(button("選択行の下に挿入",()=>{const cell=focused?.closest("th,td");if(!cell||!node.contains(cell))return;remember(row);const next=document.createElement("tr");tableCells(next,"td",cell.parentElement.cells.length);cell.parentElement.after(next);const wrapped=wrap([node.cloneNode(true)]);row.replaceWith(wrapped);focus(wrapped);changed();}));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
