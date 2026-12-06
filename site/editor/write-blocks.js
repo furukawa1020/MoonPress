@@ -389,6 +389,7 @@ export function makeBlocks(body, notify, imageURL) {
     actions.append(button("本文として複製", () => { const paragraph = document.createElement("p"); paragraph.textContent = row.read().map(n => n.textContent).join("\n"); remember(); const next = wrap([paragraph]); row.after(next); focus(next); changed(); }));
     if (inlineBlocks.has(tag)) actions.append(button("コードに変換", () => { const pre = document.createElement("pre"); pre.textContent = node.textContent; replaceContent([pre]); }));
     if (tag === "pre") actions.append(button("本文に変換", () => { const paragraph = document.createElement("p"); paragraph.textContent = node.textContent; replaceContent([paragraph]); }));
+    if (tag === "figure" && node.querySelector("img")) actions.append(button("キャプションを解除", () => { if (node.querySelector("figcaption")?.textContent.trim() && !confirm("説明文を画像から外します。元に戻す操作で復元できます。続けますか？")) return; replaceContent([node.querySelector("img").cloneNode(true)]); }));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
