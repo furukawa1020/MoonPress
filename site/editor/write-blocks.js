@@ -394,6 +394,7 @@ export function makeBlocks(body, notify, imageURL) {
     if (["p","blockquote"].includes(tag)) actions.append(button("改行で段落を分割", () => { const parts = node.innerHTML.split(/<br\s*\/?>(?:\n)?|<\/p>\s*<p[^>]*>/i); if(parts.length<2)return; const nodes=parts.map(part=>{const paragraph=document.createElement("p");paragraph.innerHTML=part;return paragraph}); remember();const next=nodes.map(n=>wrap([n]));row.replaceWith(...next);focus(next[0]);changed(); }));
     if (taskList(node)) actions.append(button("通常の箇条書きへ", () => { const list=document.createElement("ul");for(const item of node.children){const li=document.createElement("li");for(const child of item.childNodes)if(child.nodeName!=="INPUT")li.append(child.cloneNode(true));list.append(li)}replaceContent([list]); }));
     if (tag === "ul" && !taskList(node)) actions.append(button("タスクリストへ", () => { const list=document.createElement("ul");for(const item of node.children){const next=taskItem();next.lastElementChild.replaceChildren(...Array.from(item.childNodes,n=>n.cloneNode(true)));list.append(next)}replaceContent([list]); }));
+    if (taskList(node)) actions.append(button("選択タスクを削除", () => { const item=focused?.closest("li");if(!item||!node.contains(item)||node.children.length<2)return;remember(row);item.remove();focus(row);changed(); }));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
