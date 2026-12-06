@@ -395,6 +395,7 @@ export function makeBlocks(body, notify, imageURL) {
     if (taskList(node)) actions.append(button("通常の箇条書きへ", () => { const list=document.createElement("ul");for(const item of node.children){const li=document.createElement("li");for(const child of item.childNodes)if(child.nodeName!=="INPUT")li.append(child.cloneNode(true));list.append(li)}replaceContent([list]); }));
     if (tag === "ul" && !taskList(node)) actions.append(button("タスクリストへ", () => { const list=document.createElement("ul");for(const item of node.children){const next=taskItem();next.lastElementChild.replaceChildren(...Array.from(item.childNodes,n=>n.cloneNode(true)));list.append(next)}replaceContent([list]); }));
     if (taskList(node)) actions.append(button("選択タスクを削除", () => { const item=focused?.closest("li");if(!item||!node.contains(item)||node.children.length<2)return;remember(row);item.remove();focus(row);changed(); }));
+    if (taskList(node)) for (const step of [-1,1]) actions.append(button(step<0?"タスクを上へ":"タスクを下へ", () => {const item=focused?.closest("li");if(!item||!node.contains(item))return;const target=step<0?item.previousElementSibling:item.nextElementSibling;if(!target)return;remember(row);if(step<0)target.before(item);else target.after(item);item.querySelector("span")?.focus();changed();}));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
