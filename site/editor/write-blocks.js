@@ -390,6 +390,7 @@ export function makeBlocks(body, notify, imageURL) {
     if (inlineBlocks.has(tag)) actions.append(button("コードに変換", () => { const pre = document.createElement("pre"); pre.textContent = node.textContent; replaceContent([pre]); }));
     if (tag === "pre") actions.append(button("本文に変換", () => { const paragraph = document.createElement("p"); paragraph.textContent = node.textContent; replaceContent([paragraph]); }));
     if (tag === "figure" && node.querySelector("img")) actions.append(button("キャプションを解除", () => { if (node.querySelector("figcaption")?.textContent.trim() && !confirm("説明文を画像から外します。元に戻す操作で復元できます。続けますか？")) return; replaceContent([node.querySelector("img").cloneNode(true)]); }));
+    if (tag === "p") actions.append(button("前の段落と結合", () => { const previous = row.previousElementSibling; if (!previous || previous.read().length !== 1 || previous.read()[0].nodeName !== "P") return; remember(); const paragraph = previous.read()[0].cloneNode(true); paragraph.append(document.createElement("br"), ...Array.from(node.childNodes, n=>n.cloneNode(true))); const next=wrap([paragraph]); previous.replaceWith(next); row.remove(); focus(next); changed(); }));
     function move(step) {
       const all = rows();
       const position = all.indexOf(row);
