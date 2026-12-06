@@ -600,6 +600,7 @@ function startEditor() {
     restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
     title.focus();
   };
+  $("draft-reset").onclick = () => {$("draft-search").value="";$("draft-kind").value="";$("draft-view").value="drafts";$("draft-sort").value="newest";renderDrafts();};
   $("open").onclick = openDrafts;
   $("backup-all").onclick = backupAll;
   $("draft-search").oninput = renderDrafts;
