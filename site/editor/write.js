@@ -226,7 +226,7 @@ function renderDrafts() {
       const metadata = document.createElement("small");
       const updated = new Date(Number(record.updated));
       const date = Number.isFinite(updated.getTime()) ? updated.toLocaleString("ja-JP") : "更新日時不明";
-      metadata.textContent = (record.kind === "page" ? "固定ページ" : "投稿") + " · " + date + " · " + recordText(record).slice(0, 70);
+      metadata.textContent = Array.from(recordText(record).replace(/\s/gu, "")).length + "文字 · " + (record.kind === "page" ? "固定ページ" : "投稿") + " · " + date + " · " + recordText(record).slice(0, 70);
       open.append(metadata);
       open.onclick = () => { restore(key, record); $("draft-dialog").close(); title.focus(); };
       row.append(open);
