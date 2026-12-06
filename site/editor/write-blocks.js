@@ -183,6 +183,9 @@ export function makeBlocks(body, notify, imageURL) {
       const count=document.createElement("output");
       const updateLines=()=>{count.textContent=(code.value.split("\n").length)+"行";};
       code.addEventListener("input",updateLines);updateLines();content.append(count);
+      const numbers=document.createElement("pre");numbers.hidden=true;numbers.setAttribute("aria-hidden","true");
+      const updateNumbers=()=>{numbers.textContent=code.value.split("\n").map((_,i)=>i+1).join("\n");};
+      code.addEventListener("input",updateNumbers);actions.append(button("行番号を切り替え",()=>{numbers.hidden=!numbers.hidden;updateNumbers();}));content.append(numbers);
       content.append(code);
     } else {
       content.append(...nodes);
