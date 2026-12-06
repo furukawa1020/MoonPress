@@ -180,6 +180,9 @@ export function makeBlocks(body, notify, imageURL) {
         } else code.setRangeText("  ",start,end,"end");
         code.dispatchEvent(new Event("input", {bubbles:true}));
       });
+      const count=document.createElement("output");
+      const updateLines=()=>{count.textContent=(code.value.split("\n").length)+"行";};
+      code.addEventListener("input",updateLines);updateLines();content.append(count);
       content.append(code);
     } else {
       content.append(...nodes);
