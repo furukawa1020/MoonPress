@@ -167,11 +167,16 @@ function restore(key, record) {
   try { localStorage.setItem(lastKey, id); } catch { /* editing still works */ }
 }
 
+const draftTextCache = new Map();
 function recordText(record) {
+  if(draftTextCache.has(record.body)) return draftTextCache.get(record.body);
   const template = document.createElement("template");
   template.innerHTML = record.body;
   template.content.querySelectorAll("script,style,template").forEach(node => node.remove());
-  return template.content.textContent.replace(/\s+/gu, " ").trim();
+  const text=template.content.textContent.replace(/\s+/gu, " ").trim();
+  if(draftTextCache.size>=128) draftTextCache.delete(draftTextCache.keys().next().value);
+  draftTextCache.set(record.body,text);
+  return text;
 }
 
 function draftRecords(trash = false) {
@@ -192,10 +197,11 @@ function renderDrafts() {
   try {
     const query = $("draft-search").value.trim().normalize("NFKC").toLocaleLowerCase("ja");
     const inTrash = $("draft-view").value === "trash";
-    const records = draftRecords(inTrash).filter(([, record]) =>
+    const allRecords = draftRecords(inTrash);
+    const records = allRecords.filter(([, record]) =>
       (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
-    $("draft-result-count").textContent = records.length + " / " + draftRecords(inTrash).length + "件";
+    $("draft-result-count").textContent = records.length + " / " + allRecords.length + "件";
     const order = $("draft-sort").value;
     records.sort(([ka, a], [kb, b]) => {
       const time = (Number(b.updated) || 0) - (Number(a.updated) || 0);
@@ -249,7 +255,7 @@ function renderDrafts() {
       rename.textContent = "名前を変更";
       rename.onclick = () => {
         const name = prompt("下書きのタイトル（120文字以内）", record.title);
-        if (name === null) return;
+        if (name === null || name.trim() === record.title) return;
         if (name.trim().length > 120) { $("draft-message").textContent = "タイトルは120文字以内で入力してください。"; return; }
         try {
           if (localStorage.getItem(keyPrefix + key) !== JSON.stringify(record)) throw new Error();
@@ -600,11 +606,14 @@ function startEditor() {
     restore(crypto.randomUUID(), {title: "", body: "", slug: "", kind: "post"});
     title.focus();
   };
-  $("draft-reset").onclick = () => {$("draft-search").value="";$("draft-kind").value="";$("draft-view").value="drafts";$("draft-sort").value="newest";renderDrafts();};
+  $("draft-reset").onclick = () => {try{sessionStorage.removeItem("moonpress-draft-query");}catch{}$("draft-search").value="";$("draft-kind").value="";$("draft-view").value="drafts";$("draft-sort").value="newest";renderDrafts();};
   $("open").onclick = openDrafts;
   $("backup-all").onclick = backupAll;
   try { $("draft-search").value=sessionStorage.getItem("moonpress-draft-query")||""; } catch {}
-  $("draft-search").oninput = () => {try{sessionStorage.setItem("moonpress-draft-query",$("draft-search").value);}catch{}renderDrafts();};
+  let searchingComposition = false;
+  $("draft-search").addEventListener("compositionstart",()=>{searchingComposition=true;});
+  $("draft-search").addEventListener("compositionend",()=>{searchingComposition=false;$("draft-search").dispatchEvent(new Event("input"));});
+  $("draft-search").oninput = () => {if(searchingComposition)return;try{sessionStorage.setItem("moonpress-draft-query",$("draft-search").value);}catch{}renderDrafts();};
   $("draft-kind").onchange = renderDrafts;
   $("draft-sort").onchange = renderDrafts;
   $("draft-view").onchange = renderDrafts;
@@ -726,6 +735,7 @@ function startEditor() {
     event.returnValue = "";
   });
   window.addEventListener("storage", event => {
+    if ($("draft-dialog").open) renderDrafts();
     if ((event.key === keyPrefix + id || event.key === null) && event.newValue !== storedValue) {
       conflict = true;
       status("別タブで原稿が更新されました。JSONを書き出して保管するか、再読み込みしてください。");

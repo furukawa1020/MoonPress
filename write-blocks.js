@@ -303,6 +303,7 @@ export function makeBlocks(body, notify, imageURL) {
         };
         Array.from(node.children).forEach(setupItem);
         function setAll(checked) {
+          if(Array.from(node.querySelectorAll('input[type="checkbox"]')).every(box=>box.checked===checked))return;
           remember(row);
           for (const box of node.querySelectorAll('input[type="checkbox"]')) {
             box.checked = checked;
@@ -386,6 +387,7 @@ export function makeBlocks(body, notify, imageURL) {
             form.elements.src.reportValidity();
             return;
           }
+          if(source === image.src && form.elements.alt.value.trim() === image.alt){imageDialog.close();focus(row);return;}
           remember(row);
           image.src = source;
           image.alt = form.elements.alt.value.trim();
