@@ -197,10 +197,11 @@ function renderDrafts() {
   try {
     const query = $("draft-search").value.trim().normalize("NFKC").toLocaleLowerCase("ja");
     const inTrash = $("draft-view").value === "trash";
-    const records = draftRecords(inTrash).filter(([, record]) =>
+    const allRecords = draftRecords(inTrash);
+    const records = allRecords.filter(([, record]) =>
       (!$("draft-kind").value || record.kind === $("draft-kind").value) &&
       (record.title + " " + recordText(record)).normalize("NFKC").toLocaleLowerCase("ja").includes(query));
-    $("draft-result-count").textContent = records.length + " / " + draftRecords(inTrash).length + "件";
+    $("draft-result-count").textContent = records.length + " / " + allRecords.length + "件";
     const order = $("draft-sort").value;
     records.sort(([ka, a], [kb, b]) => {
       const time = (Number(b.updated) || 0) - (Number(a.updated) || 0);
