@@ -604,7 +604,10 @@ function startEditor() {
   $("open").onclick = openDrafts;
   $("backup-all").onclick = backupAll;
   try { $("draft-search").value=sessionStorage.getItem("moonpress-draft-query")||""; } catch {}
-  $("draft-search").oninput = () => {try{sessionStorage.setItem("moonpress-draft-query",$("draft-search").value);}catch{}renderDrafts();};
+  let searchingComposition = false;
+  $("draft-search").addEventListener("compositionstart",()=>{searchingComposition=true;});
+  $("draft-search").addEventListener("compositionend",()=>{searchingComposition=false;$("draft-search").dispatchEvent(new Event("input"));});
+  $("draft-search").oninput = () => {if(searchingComposition)return;try{sessionStorage.setItem("moonpress-draft-query",$("draft-search").value);}catch{}renderDrafts();};
   $("draft-kind").onchange = renderDrafts;
   $("draft-sort").onchange = renderDrafts;
   $("draft-view").onchange = renderDrafts;
