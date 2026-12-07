@@ -167,11 +167,16 @@ function restore(key, record) {
   try { localStorage.setItem(lastKey, id); } catch { /* editing still works */ }
 }
 
+const draftTextCache = new Map();
 function recordText(record) {
+  if(draftTextCache.has(record.body)) return draftTextCache.get(record.body);
   const template = document.createElement("template");
   template.innerHTML = record.body;
   template.content.querySelectorAll("script,style,template").forEach(node => node.remove());
-  return template.content.textContent.replace(/\s+/gu, " ").trim();
+  const text=template.content.textContent.replace(/\s+/gu, " ").trim();
+  if(draftTextCache.size>=128) draftTextCache.delete(draftTextCache.keys().next().value);
+  draftTextCache.set(record.body,text);
+  return text;
 }
 
 function draftRecords(trash = false) {
