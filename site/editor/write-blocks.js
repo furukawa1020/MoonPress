@@ -386,6 +386,7 @@ export function makeBlocks(body, notify, imageURL) {
             form.elements.src.reportValidity();
             return;
           }
+          if(source === image.src && form.elements.alt.value.trim() === image.alt){imageDialog.close();focus(row);return;}
           remember(row);
           image.src = source;
           image.alt = form.elements.alt.value.trim();
