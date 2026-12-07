@@ -255,7 +255,7 @@ function renderDrafts() {
       rename.textContent = "名前を変更";
       rename.onclick = () => {
         const name = prompt("下書きのタイトル（120文字以内）", record.title);
-        if (name === null) return;
+        if (name === null || name.trim() === record.title) return;
         if (name.trim().length > 120) { $("draft-message").textContent = "タイトルは120文字以内で入力してください。"; return; }
         try {
           if (localStorage.getItem(keyPrefix + key) !== JSON.stringify(record)) throw new Error();
