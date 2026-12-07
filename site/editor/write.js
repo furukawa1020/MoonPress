@@ -726,6 +726,7 @@ function startEditor() {
     event.returnValue = "";
   });
   window.addEventListener("storage", event => {
+    if ($("draft-dialog").open) renderDrafts();
     if ((event.key === keyPrefix + id || event.key === null) && event.newValue !== storedValue) {
       conflict = true;
       status("別タブで原稿が更新されました。JSONを書き出して保管するか、再読み込みしてください。");
