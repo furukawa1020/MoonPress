@@ -303,6 +303,7 @@ export function makeBlocks(body, notify, imageURL) {
         };
         Array.from(node.children).forEach(setupItem);
         function setAll(checked) {
+          if(Array.from(node.querySelectorAll('input[type="checkbox"]')).every(box=>box.checked===checked))return;
           remember(row);
           for (const box of node.querySelectorAll('input[type="checkbox"]')) {
             box.checked = checked;
